@@ -11,6 +11,7 @@ import functools
 import hashlib
 import json
 import math
+import os
 import re
 
 MAX_EXCERPT = 240
@@ -67,6 +68,9 @@ _SECRET_PATTERNS = [(kind, re.compile(rx)) for kind, rx in (
     ("token-flag", r"(?i)(?P<keep>(?<![A-Za-z0-9])--?[A-Za-z0-9_\-]*?tokens?[A-Za-z0-9_\-]*(?:\s+|=))" + _LETTER_AHEAD + _VAL),
     ("xml-secret", r"(?i)(?P<keep><(?P<tag>(?=[A-Za-z_])[\w:.\-]*?(?:password|passwd|pwd|secret|token|apikey|api_key|accesskey|"
                    r"access_key|privatekey|private_key|credential|accountkey)[\w:.\-]*)(?:\s[^<>]*)?>)[^<]+?(?=</(?P=tag)\s*>)"),
+    ("netrc-password", r"(?i)(?P<keep>\b(?:machine|default|login)\b[^\n]{0,200}?\s(?:password|passwd)\s+)[^\s'\"]{4,}"),
+    ("name-value-secret", r"(?i)(?P<keep>" + _QUOTE + r"(?:name|key)" + _QUOTE + _SEP + _QUOTE + _KEY + _QUOTE +
+                          r"\s*[,\r\n]+\s*-?\s*" + _QUOTE + r"(?:value|val)" + _QUOTE + _SEP + r")" + _VAL),
     ("secret-assignment", r"(?i)(?P<keep>" + _KEY + _QUOTE + _SEP + r")" + _VAL),
     ("token-assignment", r"(?i)(?P<keep>" + _TOKEN_KEY + _QUOTE + _SEP + r")" + _LETTER_AHEAD + _VAL),
 )]
@@ -91,6 +95,23 @@ def sensitive_key(key):
     return None
 
 
+_FLAG_RE = re.compile(r"(?i)^--?[A-Za-z0-9_\-]*?(?:" + _FLAG_KW + r"|tokens?)[A-Za-z0-9_\-]*$")
+_PASSWORD_P_PROGRAMS = {"mysql", "mysqldump", "mysqladmin", "mariadb", "mariadb-dump", "sshpass"}
+
+
+def _secret_flag(value, prog):
+    """True when an argv element is a flag whose value is the next element and may be secret."""
+    if not isinstance(value, str):
+        return False
+    if value == "-p" and prog in _PASSWORD_P_PROGRAMS:
+        return True
+    if value in ("-u", "--user") and prog in ("curl", "wget"):
+        return True
+    if _FLAG_RE.match(value):
+        return "tokens" not in value.lower()  # plural "tokens" flags take counts, not secrets
+    return False
+
+
 def redact_structure(obj, _depth=0, _budget=None):
     """Redact a JSON-like value: secret-named keys lose their values, string leaves are scanned.
 
@@ -104,7 +125,16 @@ def redact_structure(obj, _depth=0, _budget=None):
         return "[TRUNCATED]"
     if isinstance(obj, dict):
         out = {}
+        named = None
+        for nk in ("name", "Name", "key", "Key", "NAME", "KEY"):
+            if isinstance(obj.get(nk), str) and sensitive_key(obj[nk]):
+                named = sensitive_key(obj[nk])
+                break
         for k, v in obj.items():
+            if named and k in ("value", "Value", "val", "Val", "VALUE") and v is not None and not isinstance(v, bool) \
+                    and not (named == "token" and isinstance(v, (int, float))):
+                out[k] = "[REDACTED]"
+                continue
             kind = sensitive_key(k)
             if kind and v is not None and not isinstance(v, bool):
                 if kind == "token" and isinstance(v, (int, float)):
@@ -115,7 +145,17 @@ def redact_structure(obj, _depth=0, _budget=None):
                 out[k] = redact_structure(v, _depth + 1, _budget)
         return out
     if isinstance(obj, list):
-        return [redact_structure(v, _depth + 1, _budget) for v in obj]
+        out = []
+        redact_next = False
+        prog = os.path.basename(obj[0]).lower() if obj and isinstance(obj[0], str) else ""
+        for v in obj:
+            if redact_next and isinstance(v, str):
+                out.append("[REDACTED]")
+                redact_next = False
+                continue
+            redact_next = _secret_flag(v, prog)
+            out.append(redact_structure(v, _depth + 1, _budget))
+        return out
     if isinstance(obj, str):
         return redact_text(obj, _depth, _budget)
     return obj

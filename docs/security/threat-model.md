@@ -37,7 +37,9 @@ database (also holds credential and account tables), the user's filesystem, and 
   credential, account key, shared access key, connection string and similar). Remaining text is
   scanned for known token prefixes (also when glued to other text), assignments in plain, quoted,
   escaped-JSON, `=>` and connection-string form (`AccountKey=`, `SharedAccessKey=`, `Password=`),
-  XML elements, secret flags (`--password`, `--client-secret VALUE`), `curl -u`, `sshpass -p`,
+  XML elements, secret flags (`--password`, `--client-secret VALUE`, also when the value is the
+  next argv element), name/value pairs whose name is secret-like (Kubernetes env style, JSON or
+  YAML), `.netrc` lines, `curl -u`, `sshpass -p`,
   mysql `-p`, Basic and Bearer authorization and URL credentials. Report identifiers (model,
   session, agent and tool names) that look secret-like are replaced by a short hash. A secret with
   no recognizable key or shape (for example a bare random string passed positionally) can still

@@ -299,3 +299,39 @@ R-L1. The new patterns over-redact ordinary text: `uses basic operations only` b
 `author=[REDACTED:secret-assignment]`. This is harmless for privacy but makes excerpts harder to read.
 Require base64 with a `=` pad or a length of at least 16 for `basic`, and match `auth` only as a whole
 word or followed by `_`/`-`. Numeric fields such as `max_tokens=4096` are correctly left alone.
+
+### Final check (2026-12-16)
+
+Checked at commit 6a770ff (fix in 52bfa8c). The working tree was clean before this subsection was
+added, and the earlier review text was committed unchanged (additions only). Suite: 98 tests, OK
+(1 skipped) on Python 3.14 and 3.13.
+
+Method: one Claude Code trace with 14 tool calls, each returning 80,000 characters so that its input
+becomes an evidence excerpt, and a unique secret per case (generator `gen/gen_final.py` in the
+reviewer's scratch folder). I scanned JSON and `--detail full` Markdown output in content-analysis and
+default mode.
+
+- R-H1: resolved for every reproduced shape. These are now redacted end to end: `curl -u user:pass`
+  (`[REDACTED:curl-user]`), JSON-escaped `\"password\": \"...\"`, `<password>` XML,
+  `"password" => "..."`, Azure `AccountKey=`, `--client-secret value`, `sshpass -p`, plus fresh
+  shapes: a PEM block inside an escaped JSON string, an `Authorization: Bearer` value in a header map,
+  a YAML `password: value` line, and a nested JSON `token`. In default mode the glued `sk-proj-...`
+  subagent id no longer appears, and no secret appears in either format.
+- R-L1: resolved. `uses basic operations only` and `the author=someone wrote it` stay unchanged, and
+  `max_tokens=4096` is untouched.
+- New, medium (R2-M1): three fresh shapes still leak, in content-analysis mode only, in JSON and
+  Markdown:
+  - `{"argv":["deploy","--password","<secret>"]}`: the flag and its value are separate array
+    elements.
+  - `{"env":[{"name":"DB_PASSWORD","value":"<secret>"}]}`, and the same Kubernetes env shape as YAML
+    text, `- name: DB_PASSWORD\n  value: <secret>`. The secret word is in a sibling field.
+  - The `.netrc` form `machine host login bob password <secret>` (whitespace instead of `:` or `=`).
+
+  Rated medium, not high: content mode is opt-in, the threat model and security-privacy.md now call
+  redaction best effort, and the common shapes are covered. Fix (sanitize.py and the structured
+  redaction in adapters/base.py): redact the array element that follows a secret-named flag, redact a
+  `value` whose sibling `name` or `key` is secret-like (JSON and YAML), and accept whitespace as the
+  separator after `password`/`passwd` in netrc-style lines.
+
+Final status: no critical or high finding remains open. Open items: R2-M1 (medium), plus the accepted
+deferrals L4, L5, L7, L8, L11 and L12 for experimental 0.1.0.

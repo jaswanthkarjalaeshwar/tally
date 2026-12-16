@@ -48,6 +48,8 @@ Semantic Versioning.
   `sshpass -p`, `--client-secret VALUE`, quoted passphrases and glued `sk-proj-` keys; secret-like
   identifiers are printed as a short hash. Fewer false positives ("basic operations",
   "author=", numeric token counts) (R-L1).
+- Final check (R2-M1): secret flags whose value is the next argv element, name/value pairs with a
+  secret-like name (JSON, YAML) and `.netrc` lines are redacted.
 
 ### Security
 - Identifiers read from traces (model, session, agent and tool names, entry types) are sanitized

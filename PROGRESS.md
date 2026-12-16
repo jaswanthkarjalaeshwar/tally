@@ -61,14 +61,15 @@ and the deferred low findings.
 | L11 | Memory about 1.5 KB per event | Partly fixed: default `--max-events` 1,000,000 and documented; a lower-memory event store is deferred |
 | R-H1 | Re-verification: escaped JSON, `curl -u`, XML, `=>`, Azure keys, `--client-secret VALUE`, `sshpass -p` and a glued `sk-proj-` id still leaked | Fixed structurally: key-name redaction of tool inputs before serialization, extended value patterns, hashed secret-like identifiers; `tests/test_review_regressions.py::RH1Redaction` |
 | R-L1 | Over-redaction ("basic operations", "author=") | Fixed |
+| R2-M1 | Final check: split argv flag values, name/value env pairs, `.netrc` lines leaked in content mode | Fixed; `tests/test_review_regressions.py::R2M1Redaction` |
 | L12 | README excerpt edited; threat model understated; OpenCode source reference imprecise | Fixed README and threat model; OpenCode reference now names files and branch, but the commit was not recorded (network research paused), so re-verification against a pinned commit is deferred |
 
 ## Executed tests
 
 - Command (repository root): `python -m unittest discover -s tests -t .`
-- 2026-12-16 (after re-verification fixes), Windows 11, Python 3.14.4: 98 tests, OK, 1 skipped.
+- 2026-12-16 (after re-verification fixes), Windows 11, Python 3.14.4: 100 tests, OK, 1 skipped.
 - 2026-12-16 (after re-verification fixes), Windows 11, Python 3.13.14
-  (`py -3.13 -m unittest discover -s tests -t .`): 98 tests, OK, 1 skipped.
+  (`py -3.13 -m unittest discover -s tests -t .`): 100 tests, OK, 1 skipped.
 - Skipped test: POSIX symlink escape of a subagent file (needs symlink privilege on Windows). The
   equivalent junction-escape test runs on Windows and passes.
 - Mutation evaluation (inside the suite and `python evals/mutation/run_mutations.py`): 7 of 7

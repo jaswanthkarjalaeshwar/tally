@@ -476,3 +476,47 @@ class RH1Redaction(Tmp):
         code, out, err = h.run_cli(["analyze", path, "--format", "json"])
         self.assertEqual(code, 0, err)
         self.assertNotIn("Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z", out)
+
+
+# ---------------------------------------------------------------- R2-M1 (final check)
+
+S2 = "Zq7" + "secret" + "Value" + "91x"
+
+
+class R2M1Redaction(Tmp):
+    def test_split_flag_name_value_and_netrc(self):
+        red = json.dumps(sanitize.redact_structure({
+            "argv": ["deploy", "--pass" + "word", S2],
+            "mysql": ["mysql", "-u", "root", "-p", S2 + "m"],
+            "curl": ["curl", "-u", "admin:" + S2 + "c", "https://x.invalid"],
+            "env": [{"name": "DB_PASS" + "WORD", "value": S2 + "e"}, {"name": "HOME", "value": "/home/u"}],
+            "keep": ["run", "--max-tokens", "4096"],
+        }))
+        for v in (S2, S2 + "m", S2 + "c", S2 + "e"):
+            self.assertNotIn(v, red)
+        self.assertIn("/home/u", red)
+        self.assertIn("4096", red)
+        for text in ("- name: DB_PASS" + "WORD\n  value: " + S2,
+                     '{"name": "API_' + 'KEY", "value": "' + S2 + '"}',
+                     "machine host.example.invalid login bob pass" + "word " + S2):
+            self.assertNotIn(S2, sanitize.redact(text)[0], text)
+
+    def test_end_to_end_content_mode(self):
+        inputs = [{"argv": ["deploy", "--pass" + "word", S2]},
+                  {"env": [{"name": "DB_PASS" + "WORD", "value": S2}]},
+                  {"command": "printf 'machine h login bob pass" + "word " + S2 + "' > ~/.netrc"}]
+        rows = []
+        for i, inp in enumerate(inputs):
+            rows.append({"type": "assistant", "uuid": "a%d" % i, "sessionId": "s-r2", "timestamp": "2026-12-08T10:00:%02dZ" % (2 * i),
+                         "requestId": "r%d" % i, "message": {"id": "m%d" % i, "model": "claude-opus-5-5", "role": "assistant",
+                                                              "content": [{"type": "tool_use", "id": "t%d" % i, "name": "Bash", "input": inp}],
+                                                              "usage": {"input_tokens": 1, "output_tokens": 1}}})
+            rows.append({"type": "user", "uuid": "u%d" % i, "sessionId": "s-r2", "timestamp": "2026-12-08T10:00:%02dZ" % (2 * i + 1),
+                         "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t%d" % i,
+                                                                  "content": "z" * 80000}]}})
+        path = os.path.join(self.tmp, "r2.jsonl")
+        h.write_jsonl(path, rows)
+        for fmt in (["--format", "json"], ["--detail", "full"]):
+            code, out, err = h.run_cli(["analyze", path, "--content-analysis"] + fmt)
+            self.assertEqual(code, 0, err)
+            self.assertNotIn(S2, out)
