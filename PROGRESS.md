@@ -35,6 +35,7 @@ and the deferred low findings.
 - `52c2d79` progress, changelog, threat model and status notes
 - `43e4454` independent review report
 - `604bb8d` review fixes (H1, M1 to M6, L1 to L3, L6, L9, L10) with regression tests
+- `52bfa8c` re-verification fixes (R-H1, R-L1)
 
 ## Review findings (2026-12-16) and status
 
