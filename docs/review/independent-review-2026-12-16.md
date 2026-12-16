@@ -1,0 +1,219 @@
+# TokenLens independent release review (2026-12-16)
+
+Reviewed: repository `token-lens` at commit 52c2d79 (8 commits), skill folder `skills/token-lens`.
+
+Method: I read the code paths that produce numbers and reports, ran the suite on both local
+interpreters, and ran the CLI under `python -I` on synthetic adversarial traces written for this
+review. Expected values were computed by hand from the trace contents, not taken from the
+implementation. The generators are outside the repository in
+`a local folder`
+(`gen_cc.py`, `gen_cx.py`, `gen_oc.py`, `gen_inj.py`, `run.py`, `scan.py`, `sqlprobe.py`, `perf.py`).
+That folder is temporary, so each finding below also describes its trace. No network, no package
+installs, no real agent logs. I found no instructions aimed at a reviewer in the files I read.
+
+## Verdict
+
+Not release-ready as committed. There are no critical defects. One high-severity privacy defect
+(H1, secret redaction) and five medium accounting defects should be fixed first. After that,
+version 0.1.0 can be released as experimental, as the README already says.
+
+Counts: critical 0, high 1, medium 6, low 12.
+
+## Definition of done (mission section 21)
+
+| # | Item | Verdict | Evidence |
+|---|---|---|---|
+| 1 | SKILL.md validates against the specification | Met | `tools/validate_skill.py` prints "valid". Checked by hand against the Agent Skills specification notes 1.5: the only keys are name, description, license, compatibility and metadata; name `token-lens` matches the folder and the pattern; description is 656 characters, compatibility 146; body is 107 lines (about 1,600 tokens); every `references/` path exists. |
+| 2 | Deterministic core performs the advertised minimum | Partly met | Claude Code, OpenCode, Codex-records and Codex-cumulative totals matched hand calculations on normal traces. M1 to M5 give wrong or misleadingly "complete" numbers in edge cases. |
+| 3 | Essential tests execute successfully | Met | 75 tests, OK (1 skipped) on Python 3.14.4 (55.8 s) and 3.13.14 (55.9 s). |
+| 4 | Security boundary tests present and executed | Partly met | Tests exist and run. The symlink-escape test is skipped on this Windows machine. The redaction test only uses secrets with a space before them, so H1 goes undetected (M6). |
+| 5 | Invalid and incomplete input handled predictably | Partly met | Corrupted, truncated and oversized lines give `partial`. A credential path or `.env` exits 3 with a blocked report. A directory is a usage error. A swapped-view SQLite database fails closed. But unknown Codex fields become 0 (M1), and unknown counts are priced as 0 (M4). |
+| 6 | Evidence-backed structured output | Met | Every finding's evidence ids resolve in `evidence[]`. The reports validate against the shipped schema (the suite checks this). `--deterministic` JSON was byte-identical across runs and across 3.13 and 3.14. |
+| 7 | Installation instructions accurate | Met | README paths match the Agent Skills specification notes `tools/install_skill.py` does a dry run by default, installs only with `--yes`, and refused to replace a modified copy without `--force` (exit 1). The marketplace name is `token-lens`, not the reserved name. The `npx skills` and plugin routes cannot be verified without a remote. |
+| 8 | Operates independently | Met | I copied `skills/token-lens` to `...\inst ållé 空白\skills dir\` and ran capabilities, analyze and `pricing show` with `python -I` and `py -3.13 -I` from another working directory. Both gave identical totals and cost. There are no cross-skill imports and no third-party imports, and every file parses with `feature_version=(3, 10)`. |
+| 9 | Limitations documented | Met | README, SKILL.md and `references/accounting.md` list the limits. Two consequences are understated: M2 is documented as "applied per increment" without saying that this overstates cost, and threat-model.md:34 calls redaction misses "unusual formats". |
+| 10 | Compatibility claims reflect evidence | Met | The three hosts are "Documented but untested". Only the direct CLI on Windows with 3.13 and 3.14 is "Tested", backed by the suite. The OpenCode line "Verified against OpenCode source" could not be reproduced offline (see L12). |
+| 11 | Independent review completed | Met (this document) | The findings below are open. |
+| 12 | No known critical defect unresolved | Met | No critical defect found. H1 (high) is open. |
+
+## Findings
+
+### High
+
+H1. Secret redaction misses the most common assignment forms, and content-analysis reports print them.
+- Where: `skills/token-lens/scripts/token_lens_lib/sanitize.py:36-38`. The `secret-assignment` pattern
+  needs a word boundary before the keyword, so `DB_PASSWORD=`, `MY_API_KEY=`,
+  `AWS_SECRET_ACCESS_KEY=` and `PGPASSWORD=` never match. Also `sanitize.py:27-33`: the leading `\b`
+  on the AWS, GitHub, Slack, Stripe, Google and JWT patterns fails when the token follows a letter,
+  digit or underscore. Identifiers go through the same patterns via `safe_label` (`sanitize.py:124-135`).
+- Repro 1 (direct): `redact()` returns each of these unchanged, with 0 redactions:
+  `DB_PASSWORD=hunter2hunter2`, `MY_API_KEY=abcdef1234567890`,
+  `export AWS_SECRET_ACCESS_KEY=<40 characters>`, `PGPASSWORD=s3cretpass psql -h db`,
+  `--password hunter2hunter2`, `mysql -u root -phunter2hunter2`,
+  `Authorization: Basic dXNlcjpwYXNzd29yZDEyMw==`, `idAKIA` followed by 16 uppercase letters.
+- Repro 2 (end to end): a Claude Code trace with one Bash call
+  `{"command": "PGPASSWORD=s3cretpass99 pg_dump -h db app"}` whose result is 80,000 characters.
+  `analyze <trace> --content-analysis --detail full` prints evidence `E-11f1de0b275f` with the excerpt
+  `{"command":"PGPASSWORD=s3cretpass99 pg_dump -h db app"}` in both Markdown and JSON.
+- Repro 3 (default metadata-only mode): a subagent id written as `"sub"` + U+202E + `"ghp_"` + 36
+  letters. The bidi mark is stripped first, which leaves `subghp_...`, and that value appears
+  unredacted in `coordination.subagents[0].agent` of the JSON report.
+- Why high: SKILL.md, the README and security-privacy.md promise "sanitized, redacted" excerpts, and
+  CONVENTIONS section 6 requires redaction of "generic password/secret/token assignments". Shell
+  commands and `.env`-style lines are exactly where those secrets appear in agent traces.
+- Fix: match the keyword as the end of an identifier, for example
+  `(?i)\b[A-Za-z0-9_.-]*?(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth)\s*[:=]\s*['"]?[^\s'"]{6,}`.
+  Add `--password VALUE`, mysql's `-pVALUE` and `Basic <base64>`. Use `(?<![A-Za-z0-9])` or no
+  anchor on the distinctive prefixes (`ghp_`, `AKIA`, `xox`, `eyJ`). Put these exact strings,
+  without surrounding spaces, into `tests/test_security.py`. Also correct threat-model.md:34.
+
+### Medium
+
+M1. Codex cumulative path turns missing fields into zero.
+- Where: `adapters/codex.py:362` (`as_count(tot.get(k)) or 0`).
+- What: when `total_token_usage` lacks `cached_input_tokens` or `reasoning_output_tokens`, the report
+  says cache_read 0 and reasoning 0, and `unknown_fields` does not list them. This contradicts
+  accounting.md:23 ("Unknown values stay null").
+- Repro: a rollout with token_count totals `{input_tokens:1000, output_tokens:100}` and then
+  `{input_tokens:1500, output_tokens:150}`. The tool reports `cache_read: 0, reasoning: 0,
+  unknown_fields: {cache_write: 2}`. Expected: cache_read and reasoning null.
+- Fix: track whether each key is present. A key missing from either event gives a None delta.
+
+M2. Long-context surcharge is applied to aggregated Codex cumulative deltas.
+- Where: `pricing.py:186-190` tests the threshold on `usage.prompt_total()`. The input comes from
+  `adapters/codex.py:380-384`, where one `usage_increment` can cover several requests. accounting.md:65-66
+  states "applied per increment" but does not say this can overstate cost, and the report raises no
+  warning.
+- Repro: gpt-5.6-luna, cumulative input 150,000 and then 450,000, with last_token_usage 150,000 each
+  time, so the second delta lumps two 150K requests. The tool reports `total_usd 0.1524` and
+  `modifiers_applied {long_context: 1}`. Hand calculation with every request under 272,000 tokens:
+  (450,000 x 0.20 + 1,500 x 1.20) / 1e6 = 0.0918 USD. The tool overstates by 66%.
+- Fix: do not apply per-request thresholds to `usage_increment`, or decide from last_token_usage.
+  When a delta is larger than its last_token_usage, add an assumption note.
+
+M3. Partial token_usage_record coverage silently understates Codex totals.
+- Where: `adapters/codex.py:445-455` (records win whenever any record exists), `analyze.py:114` (the
+  state stays complete), `analyze.py:224-228` (the only signal is a cross_check_gap warning).
+- Repro: the first response has only token_count (cumulative 1,000/100). The second has a
+  token_usage_record (500/50) and cumulative 1,500/150. The tool reports input 500 and output 50,
+  status complete, and `estimate.complete: true`, while the cumulative total in the same file is
+  three times larger.
+- Fix: when records and the cumulative total disagree by more than a small tolerance, use the
+  cumulative method (or report both), set status partial, and name the method in the Markdown
+  Tokens section.
+
+M4. Unknown token counts are priced as zero and the estimate still says complete.
+- Where: `pricing.py:209-216` (`if not tokens: return` treats None like 0) and `pricing.py:325`.
+  The Markdown table (`render.py:105-113`) prints known-only sums with no marker.
+- Repro: a Claude Code trace with one request whose usage is only `{output_tokens: 50}` and one normal
+  request (input 100, output 10). The report shows `input_uncached 100` and
+  `unknown_fields {input_uncached: 1, cache_read: 1, cache_write: 1}`, yet `estimate.complete: true`
+  and `lower_bound: false`. The Markdown shows "Input, uncached | 100" with no caveat.
+- Fix: a record whose prompt or output count is unknown makes the estimate a lower bound (or leaves
+  the record unpriced). In Markdown, write for example "100 (1 record unknown)".
+
+M5. The same trace supplied twice doubles tool statistics and creates false findings.
+- Where: `adapters/__init__.py:27-75` does not deduplicate inputs by content hash, and Codex tool calls
+  are appended without deduplication (`adapters/codex.py:258-263`).
+- Repro: a Codex rollout plus an identical copy in another folder. Usage is correctly counted once,
+  with a `duplicate_usage_across_inputs` warning. But `tools.calls` goes from 2 to 4, `retries` from
+  0 to 1, and a `duplicate_read` finding appears that the single-file run does not produce.
+- Fix: skip an input whose content hash matches an earlier input and record it in
+  `coverage.skipped`. Deduplicate tool calls by (session, call_id) across inputs.
+
+M6. Test adequacy gaps let H1 and M1 to M5 through.
+- `tests/test_security.py:200-205` only tests secrets surrounded by spaces. No test covers resumed
+  sessions, an interrupted (truncated) final line, cross-input duplicates (nothing asserts
+  `duplicates_across_inputs`), Codex records covering only part of a session, Codex totals with
+  missing keys, or long-context pricing of increments. These are failure scenarios from mission
+  section 9.
+- The symlink-escape test (`tests/test_security.py:60-77`) is skipped on Windows. A directory junction
+  (`mklink /J`) needs no privilege and would give coverage there.
+- The adapter tests do use hand-written expected values (`tests/test_adapters.py`), not values copied
+  from the implementation. That part is sound.
+
+### Low
+
+- L1. `adapters/codex.py:366`: a dip in any one cumulative field is treated as a full reset. Repro:
+  cumulative (input 1000, cached 800, output 100) and then (1500, 790, 150) gives input 2,500 against
+  1,500 true. docs/research/trace-formats.md reports no such dips, but decide resets on input or total only, and warn.
+- L2. `adapters/claude_code.py:266-276`: lines of one response that differ in key availability are
+  counted twice. Repro: two lines of `msg_H1`, one with requestId and one without, give 2 records and
+  input 2,000 (1,000 true), with no warning. docs/research/trace-formats.md asks for a warning on fallback, but only a
+  counter is kept. Key on message.id when it is present.
+- L3. `adapters/codex.py:111-113`: every non-zero exit counts as a tool error. `rg` and `grep` exit 1
+  means "no matches", so error rates and repeated-failure findings are inflated. Repro: `rg TODO src`
+  with output "Exit code: 1" is counted as an error.
+- L4. Claude Code resumed copies: usage is deduplicated across files, but tool calls and the timeline
+  are not. Repro: session D (one Read and two requests) and session E (D's lines with new uuids, plus
+  one request) give 3 records (correct) and 2 tool calls (1 true). This depends on how Claude Code
+  writes resumed files, which docs/research/trace-formats.md does not cover.
+- L5. `extra_commands.py:420-446`: `discover --provider codex` without `--match-cwd` lists the most
+  recent rollouts of every project as "candidates". Repro: a store with sessions from
+  `C:/other/project` and `C:/private/clientX`, discovered for `C:/my/project`, listed both. A note
+  says so. Consider making `--match-cwd` the default for Codex (it reads only first lines).
+- L6. `extra_commands.py:86-91`: compare and forecast call `_is_json_doc()`, which opens the file and
+  reads 4 KB before `check_input_file()` applies the credential-store refusal. The content is not
+  output, but a refused path should not be opened. Run the check first.
+- L7. `inputs.py:67-83`: symlinks in explicitly named input paths are followed (`os.stat`,
+  `realpath`), and only the resolved path is checked, against the credential list. CONVENTIONS says
+  not to follow symlinks by default. Either refuse links or document that named inputs follow them.
+- L8. SQLite authorizer (`adapters/opencode.py:86-107`): every direct read of `credential` or `account`
+  that I tried was denied (`SELECT`, a subquery, `IN (...)`, `pragma_table_info`, `count(*)`,
+  `ATTACH`, `load_extension`, writes). However `SELECT id FROM session_v2 JOIN credential USING(id)`
+  runs without an authorizer callback for `credential.id`, because SQLite does not report USING
+  columns. All of the tool's SQL is fixed, so this only limits the defense in depth. Document that the
+  authorizer guards the fixed queries and is not a general sandbox.
+- L9. `tools/package_skill.py`: two builds on one interpreter give identical hashes (0acf94db...), but
+  3.14 and 3.13 give different zips (8af96e7b... on 3.13), presumably because the zlib builds differ.
+  Document that the hash depends on the Python build, or store entries uncompressed.
+- L10. `analysis.py:238-248`: active time leaves out every gap longer than `--idle-gap`, including gaps
+  classified `tool_call_pending` (for example a 10-minute test run). That understates active execution
+  time. Report time spent waiting on a pending tool separately.
+- L11. Memory grows with events. The tool streams the parse but keeps every normalized event: peak
+  working set was 90 MB for a 91 MB, 90k-line trace (about 1.5 KB per event), so the default 2M-event
+  budget implies about 3 GB. Throughput was about 4.5 MB/s: 455 MB and 450k lines in 100.5 s, with
+  exact totals.
+- L12. Docs: the README output excerpt (README.md:74-92) was edited from the real output (bold
+  severity and the evidence ids are removed). threat-model.md:34 understates the redaction gaps (H1).
+  The OpenCode source verification behind `reasoning_relation: "separate"` (opencode.py:3-14,
+  COMPATIBILITY.md) could not be reproduced offline. docs/research/trace-formats.md treated it as unverified. If it is
+  wrong, OpenCode estimates are overstated by the reasoning share, so keep the source reference
+  precise (file and commit).
+
+## Verified correct
+
+- Claude Code dedupe on (message.id, requestId). Trace: a 3-line and a 2-line response group, an exact
+  duplicate line (same uuid) and a streamed partial line (output 5, then 100). Result: 2 records,
+  input 30, cache_read 11,000, cache_write 1,000 (5m 600 + 1h 400, not added again), output 300,
+  reasoning 50 (subset, not added), prompt 12,030, processed 12,330. Cost 0.01452 USD equals the hand
+  calculation with the opus-5-5 rates and the 5m/1h write split.
+- Parallel subagents. Wall clock 110 s and overall active 110 s; the 290 s agent-time sum is labelled
+  as not wall clock; critical path main > s2; overlap saved 87 s. Parallel durations are never summed.
+- Codex: records are deduplicated by response_id; repeated cumulative totals are skipped; a reset
+  starts a new segment; cached input is a subset of input and reasoning a subset of output. Usage
+  copies across inputs are counted once, with a warning.
+- OpenCode (my database: two sessions, a compaction message, a message without cache fields, a child
+  session). Input 740, cache_read 1,000, cache_write 50, output 134, reasoning 10 counted as
+  additional, processed 1,934. Recorded cost 0.012. Per-agent session_v2 cross-checks have gap 0, and
+  a 97.6% cost gap raised a warning. The estimate of 0.003145 USD matches the hand calculation.
+- SQLite safety. The database file hash and mtime were unchanged after analysis, and no -wal or -shm
+  files were created. A database whose `session_message` is a view over `credential` fails closed
+  (exit 4). No canary from the `credential`, `account` or `title` columns reached any output in either
+  mode.
+- Metadata-only default. With an injected trace (secrets, a bidi mark, tag and zero-width characters,
+  Markdown and HTML in tool names, model ids, subagent types, error types and entry types; plus
+  prompts, tool results, cwd and gitBranch carrying canaries), no message text, tool input or output,
+  path or hidden character reached JSON or Markdown, apart from the glued token in H1. In Markdown,
+  injected values stay inside code spans or are backslash-escaped. Fenced excerpts cannot be closed
+  early.
+- Boundaries. `.ssh/id_rsa` and `.env` inputs exit 3 with a blocked report. An existing `--json-out`
+  is refused (exit 2) and left untouched. A truncated final line gives `partial`, and the remaining
+  records are still counted.
+- No eval, exec, compile, subprocess, pickle, network modules or dynamic imports in `skills/`.
+  `security_lint.py`, `check_stdlib_only.py`, `scan_secrets.py` and `validate_skill.py` all pass.
+- CI (`.github/workflows/ci.yml`): `permissions: contents: read`; triggers on push to main and
+  pull_request only; concurrency with cancel-in-progress; checkout and setup-python pinned to the
+  exact SHAs in CONVENTIONS section 10; `persist-credentials: false`; package job with a smoke test
+  from the extracted zip. CI has never run, because there is no remote.
+- Authorship hygiene. All 8 commits use the user's identity with no trailers. There is no CLAUDE.md,
