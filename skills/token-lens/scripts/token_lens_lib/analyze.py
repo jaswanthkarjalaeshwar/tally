@@ -39,8 +39,7 @@ def suspected_cumulative(sessions):
                 continue
             nondecreasing = all(b >= a for a, b in zip(vals, vals[1:]))
             strict = sum(1 for a, b in zip(vals, vals[1:]) if b > a)
-            med = sorted(vals)[n // 2]
-            if nondecreasing and strict >= 0.75 * (n - 1) and vals[-1] >= 4 * max(med, 1):
+            if nondecreasing and strict >= 0.75 * (n - 1) and vals[-1] >= 3 * max(vals[0], 1):
                 out.append({"session": s.id, "agent": aid, "records": n})
     return out
 
