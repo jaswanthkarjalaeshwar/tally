@@ -60,6 +60,11 @@ Direct CLI (use `python3`, `python` or `py -3`):
 python3 -I skills/token-lens/scripts/token_lens.py analyze ~/.claude/projects/<project>/<session>.jsonl
 python3 -I skills/token-lens/scripts/token_lens.py analyze rollout-....jsonl --format json --json-out report.json
 python3 -I skills/token-lens/scripts/token_lens.py analyze ~/.local/share/opencode/opencode.db --session ses_...
+python3 -I skills/token-lens/scripts/token_lens.py discover --provider claude-code --project-dir .
+python3 -I skills/token-lens/scripts/token_lens.py compare session-a.jsonl session-b.jsonl
+python3 -I skills/token-lens/scripts/token_lens.py simulate session.jsonl
+python3 -I skills/token-lens/scripts/token_lens.py forecast s1.jsonl s2.jsonl s3.jsonl --sessions 20
+python3 -I skills/token-lens/scripts/token_lens.py analyze events.jsonl --provider generic --mapping mapping.json
 python3 -I skills/token-lens/scripts/token_lens.py pricing show
 ```
 

@@ -140,7 +140,7 @@ def make_large_claude(path, iterations):
 CANARY = "CANARY" + "-credential-" + "do-not-read-7f3a"
 
 
-def build_opencode_db(path):
+def build_opencode_db(path, directory="/work/oc"):
     """OpenCode v2 schema subset plus decoy credential tables holding a canary value."""
     conn = sqlite3.connect(path)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -169,12 +169,12 @@ def build_opencode_db(path):
     conn.execute("INSERT INTO session_v2 (id, project_id, parent_id, slug, directory, title, version, agent, model, cost,"
                  " tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created,"
                  " time_updated, time_busy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                 ("ses_root", "prj", None, "s", "/work/oc", "Title " + CANARY, "1.20.0", "build", model, 0.0213,
+                 ("ses_root", "prj", None, "s", directory, "Title " + CANARY, "1.20.0", "build", model, 0.0213,
                   660, 250, 40, 2500, 300, t0, t0 + 600000, 300000))
     conn.execute("INSERT INTO session_v2 (id, project_id, parent_id, slug, directory, version, agent, model, cost,"
                  " tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created,"
                  " time_updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                 ("ses_child", "prj", "ses_root", "c", "/work/oc", "1.20.0", "general",
+                 ("ses_child", "prj", "ses_root", "c", directory, "1.20.0", "general",
                   json.dumps({"id": "deepseek-v4.1-flash-free", "providerID": "opencode"}), 0.0,
                   400, 80, 20, 0, 0, t0 + 200000, t0 + 260000))
     read_part = lambda i, t: {"type": "tool", "id": "call_read_%d" % i, "name": "read",

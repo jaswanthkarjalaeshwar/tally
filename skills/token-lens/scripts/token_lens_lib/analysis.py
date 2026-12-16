@@ -325,14 +325,16 @@ def critical_path(s, spans):
     whose spans overlap form a parallel group; within a group the child that
     ends last is critical and the others have slack.
     """
-    if "main" not in spans:
+    roots = [aid for aid, a in s.agents.items() if aid in spans and not a.parent_id]
+    if not roots:
         return None
+    root = "main" if "main" in roots else max(roots, key=lambda k: (spans[k][1] - spans[k][0], k))
     children = collections.defaultdict(list)
     for aid, a in s.agents.items():
-        if aid != "main" and aid in spans:
-            children[a.parent_id or "main"].append(aid)
+        if aid != root and aid in spans and (a.parent_id or aid not in roots):
+            children[a.parent_id or root].append(aid)
     groups_out = []
-    chain = ["main"]
+    chain = [root]
 
     def groups_for(parent):
         kids = sorted(children.get(parent, []), key=lambda k: spans[k][0])
@@ -345,7 +347,7 @@ def critical_path(s, spans):
                 groups.append({"agents": [k], "start": spans[k][0], "end": spans[k][1]})
         return groups
 
-    cur = "main"
+    cur = root
     depth = 0
     while depth < 20:
         groups = groups_for(cur)
@@ -370,7 +372,7 @@ def critical_path(s, spans):
         cur = best[0]
         chain.append(cur)
         depth += 1
-    main_span = spans["main"][1] - spans["main"][0]
+    main_span = spans[root][1] - spans[root][0]
     sum_parallel = sum(g["sum_of_spans_s"] - g["wall_s"] for g in groups_out if g["parallel"])
     return {
         "main_span_s": round(main_span, 3),

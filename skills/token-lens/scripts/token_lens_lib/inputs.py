@@ -62,6 +62,7 @@ def check_input_file(path, max_bytes):
     """Validate a user-supplied input path. Raises BlockedError/UsageError/InputError."""
     if not isinstance(path, str) or not path:
         raise UsageError("empty input path")
+    path = os.path.expanduser(path)
     reason = credential_reason(path)
     if reason is None and os.path.exists(path):
         reason = credential_reason(os.path.realpath(path))

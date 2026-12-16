@@ -18,6 +18,7 @@ The numbers come from a deterministic script, not from model estimation.
 
 - "Why is this agent using so many tokens?", "Analyze this session's cost."
 - "Where are my agents duplicating work?", "Why did my coding agent take so long?"
+- Comparing sessions, estimating savings from changes, or projecting spend from past sessions.
 
 Do not use it for general questions about LLMs, for writing prompts, for counting tokens in a
 piece of text, or for predicting rate-limit resets or subscription quotas.
@@ -38,13 +39,26 @@ missing try `python`, then `py -3`. Always pass `-I`.
    - Codex: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`.
    - OpenCode: `~/.local/share/opencode/opencode.db` plus `--session <id>`; without `--session`
      the script lists recent root session ids and exits with code 2.
+   To list candidates for one project without reading their content:
+   `python3 -I <skill-dir>/scripts/token_lens.py discover --provider claude-code --project-dir .`
+   (`--provider codex` lists recent rollouts; add `--match-cwd` to read only each file's first
+   line for its working directory. `--provider opencode` lists session ids.)
    To check what a file is: `python3 -I <skill-dir>/scripts/token_lens.py detect <file>`.
+   Other agents' JSON or JSONL: `--provider generic --mapping mapping.json` (see
+   `references/adapters.md`).
 3. Analyze (Markdown to stdout, full JSON to a file):
    `python3 -I <skill-dir>/scripts/token_lens.py analyze <trace> --json-out tokenlens.json`
    Useful options: `--session ID` (OpenCode), `--outcomes ledger.json` (tokens per verified
    outcome), `--idle-gap 300`, `--pricing table.json`, `--detail full`, `--fail-on medium`.
-4. Price tables: `pricing show` lists the bundled tables; `pricing validate FILE` checks a
-   user-supplied table before passing it with `--pricing FILE`.
+4. Follow-ups:
+   - `compare A B` puts sessions side by side (traces, saved JSON reports, or `DB#SESSION`). It
+     never names a better session; `--assume-comparable` records the user's claim and reports
+     only which used fewer tokens.
+   - `simulate <trace>` gives counterfactual savings ranges with explicit assumptions.
+   - `forecast <trace> <trace> ...` projects tokens and cost for `--sessions N` future sessions
+     with sample size and spread.
+   - `pricing show` lists the bundled tables; `pricing validate FILE` checks a user table before
+     `--pricing FILE`.
 
 Exit codes: 0 report produced (complete or partial), 1 a requested gate failed, 2 usage error,
 3 blocked (for example a refused credential path), 4 failed or unusable input.

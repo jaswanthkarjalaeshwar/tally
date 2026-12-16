@@ -16,7 +16,10 @@ Semantic Versioning.
 - Findings with evidence: duplicate reads, repeated queries, repeated tool failures, oversized
   results, large whole-file reads, loops, duplicate subagent tasks, large handoffs, cache expiry,
   API errors. Advisory recommendations.
-- Commands: `capabilities`, `detect`, `analyze`, `pricing show|validate`.
+- Commands: `capabilities`, `detect`, `analyze`, `pricing show|validate`, `compare`, `simulate`,
+  `forecast`, `discover`.
+- Generic JSON/JSONL adapter driven by a mapping file with declared semantics; experimental
+  OpenTelemetry GenAI preset.
 - Bundled price tables for Anthropic and OpenAI models verified on 2026-12-16.
 - Versioned JSON report schema with a stdlib validator; Markdown summaries.
 - Tests, mutation evaluation, repository tools and CI workflow.

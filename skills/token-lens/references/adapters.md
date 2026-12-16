@@ -58,7 +58,40 @@ skipped and counted in `coverage.unknown_types`.
   v2 message objects and v1 `{info, parts}` objects); delegation links through
   `state.metadata.sessionId`.
 
-## Generic JSON or JSONL
+## Generic JSON or JSONL (`generic/1`)
 
-Supply `--provider generic --mapping mapping.json`. See the mapping format in the repository
-fixtures (`fixtures/generic/mapping.json`) and `references/output-contract.md`.
+`--provider generic --mapping mapping.json`. The mapping names JSON pointers and declares the
+semantics, because field names alone cannot tell them:
+
+```json
+{
+  "schema": "token-lens.mapping", "schema_version": "1.0.0", "format": "jsonl",
+  "fields": {"timestamp": "/ts", "session_id": "/sid", "agent_id": "/agent",
+             "parent_agent_id": "/parent", "event_id": "/id", "model": "/model",
+             "input_tokens": "/usage/prompt", "cached_input_tokens": "/usage/cached",
+             "output_tokens": "/usage/completion", "tool_name": "/tool/name",
+             "tool_error": "/tool/error", "tool_result_chars": "/tool/out_chars"},
+  "semantics": {"usage_mode": "incremental", "cached_input": "subset_of_input",
+                "reasoning": "unknown", "dedupe": "event_id"}
+}
+```
+
+Other fields: `turn_id`, `cache_write_tokens`, `reasoning_tokens`, `cost_usd`, `tool_call_id`.
+`format: "json"` adds `"records": "/pointer/to/array"`; an optional
+`"filter": {"pointer": "/kind", "equals": "llm"}` selects records. `usage_mode: "cumulative"`
+computes deltas per session and agent (identical values are repeats, decreases start a new
+segment) and warns when declared-cumulative values decrease often. Mapped tool calls carry no
+result fingerprints, so duplicate-read and loop rules do not apply to them.
+
+`--preset otel-genai` (EXPERIMENTAL, UNVERIFIED semantics) reads OTLP JSON spans using
+`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`,
+`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens`,
+`gen_ai.response.model`, `gen_ai.conversation.id`, `gen_ai.agent.id` and `gen_ai.tool.*`,
+assuming input includes cached input. Auto-detection selects it for files with `resourceSpans`.
+
+## Discovery (`discover`)
+
+Lists candidate files with size and modification time; never reads content, except
+`--match-cwd` for Codex, which reads only the first line of up to 500 recent rollouts to compare
+`session_meta.cwd`. Store locations honour `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `OPENCODE_DB`,
+or `--store-root`. Home directories and filesystem roots are refused as store roots.
