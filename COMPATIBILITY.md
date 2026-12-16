@@ -10,9 +10,9 @@ Unsupported, Unknown. "Tested" requires an executed runtime test.
 | Direct CLI, Windows 11, Python 3.14.4 | Tested | Full unittest suite, 2026-12-16 (see PROGRESS.md) |
 | Direct CLI, Windows 11, Python 3.13.14 | Tested | Full unittest suite, 2026-12-16 |
 | Direct CLI, Linux and macOS, Python 3.10 to 3.14 | Documented but untested | CI matrix defined in `.github/workflows/ci.yml`; CI has not run because the repository has no remote |
-| Claude Code | Documented but untested | SKILL.md follows the Agent Skills specification; `tools/validate_skill.py` passes. No headless runtime test yet |
-| OpenAI Codex | Documented but untested | Same as above; Codex 0.176+ hides descriptions by default, invoke with `$token-lens` |
-| OpenCode | Documented but untested | Same as above; invoke with `@token-lens` |
+| Claude Code | Documented but untested | SKILL.md follows the Agent Skills specification; `tools/validate_skill.py` passes. A headless run was attempted on 2026-12-16 but the standalone CLI (2.1.287) was not logged in and did not recognise the requested model, so no runtime evidence exists yet. Invoke with `/token-lens` |
+| OpenAI Codex | Tested | Codex CLI 0.178.0-alpha.5 (bundled with the Codex desktop app), Windows 11, the account's default model (not reported by `codex exec --json`), 2026-12-16. See [runtime tests](docs/evaluation/runtime-tests.md). Codex 0.176+ hides descriptions by default; `$token-lens` invokes explicitly |
+| OpenCode | Tested | OpenCode 2.2.7 (`opencode run`, bundled with the desktop app), Windows 11, model `opencode/deepseek-v4.1-flash-free`, 2026-12-16. See [runtime tests](docs/evaluation/runtime-tests.md). `@token-lens` invokes explicitly |
 | Other Agent Skills hosts | Specification-compatible (untested) | Portable frontmatter only |
 
 ## Trace formats

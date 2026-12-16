@@ -20,8 +20,8 @@ path with one test.
 Release status: an independent review was completed on 2026-12-16
 (`docs/review/independent-review-2026-12-16.md`: 0 critical, 1 high, 6 medium, 12 low). The high
 and all medium findings are fixed with regression tests (see below). Remaining before a
-non-experimental release: runtime tests inside Claude Code, Codex and OpenCode, CI on a remote,
-and the deferred low findings.
+non-experimental release: a runtime test inside Claude Code (Codex and OpenCode passed on
+2026-12-16, see docs/evaluation/runtime-tests.md), CI on a remote, and the deferred low findings.
 
 ## Milestones (commits)
 
@@ -91,8 +91,8 @@ and the deferred low findings.
 ## Pending (prioritized)
 
 1. Deferred review items L4, L5, L7, L11 and the pinned OpenCode source check (L12).
-2. Headless runtime tests of the skill in Claude Code, Codex and OpenCode; update
-   COMPATIBILITY.md with versions, model and date.
+2. Headless runtime test of the skill in Claude Code (needs a logged-in CLI). Codex 0.178 and
+   OpenCode 2.2.7 passed on 2026-12-16 (docs/evaluation/runtime-tests.md).
 3. Confirm unverified semantics (Codex `cache_write_input_tokens`, Codex thread ids, Claude Code
    `usage.iterations`, `opencode export` shape) against new probes or official sources.
 4. OTel preset: verify attribute semantics against the GenAI semantic conventions.
@@ -140,5 +140,6 @@ None.
 
 ## Next recommended action
 
-Run the agent-host runtime tests (Claude Code, Codex, OpenCode) and record them in
-COMPATIBILITY.md; then address the deferred low findings.
+Run the Claude Code runtime test once the standalone CLI is logged in (`claude auth login`) and
+record it in COMPATIBILITY.md and docs/evaluation/runtime-tests.md; then address the deferred low
+findings.

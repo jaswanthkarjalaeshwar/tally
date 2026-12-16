@@ -6,8 +6,9 @@ deduplicated totals, finds inefficiency patterns (duplicate reads, repeated fail
 oversized tool output, loops, cache expiry after idle gaps) and links every finding to the trace
 events that support it.
 
-Status: version 0.1.0, unreleased and experimental. The deterministic core is tested; an
-independent review and runtime tests inside agent hosts are still pending (see `PROGRESS.md`).
+Status: version 0.1.0, unreleased and experimental. The deterministic core is tested and has been
+through an independent review (no open critical or high findings). It has been run live in Codex
+and OpenCode; Claude Code has not been runtime-tested yet (see `COMPATIBILITY.md`).
 
 ## Why install it instead of asking your agent
 
@@ -119,8 +120,10 @@ processes.
 
 ## Compatibility
 
-Direct CLI on Windows 11 with Python 3.13 and 3.14 is tested by the suite. Claude Code, Codex and
-OpenCode are documented but untested as skill hosts. See `COMPATIBILITY.md`.
+Direct CLI on Windows 11 with Python 3.13 and 3.14 is tested by the suite. Live runs in Codex
+0.178 and OpenCode 2.2.7 activated the skill from a plain question and reproduced the expected
+totals ([runtime tests](docs/evaluation/runtime-tests.md)). Claude Code is documented but untested
+as a skill host. See `COMPATIBILITY.md`.
 
 ## Uninstall
 
