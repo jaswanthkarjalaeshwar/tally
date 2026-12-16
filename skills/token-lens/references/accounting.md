@@ -63,7 +63,10 @@ known values, and `unknown_fields` counts the records that lacked each field.
 - `reasoning_output_tokens` is a subset of `output_tokens`.
 - `total_tokens` is the context-window count in codex-rs and is never used for billing.
 - Usage increments from cumulative counters are not requests; per-request context sizes are not
-  available in that mode.
+  available in that mode, and long-context price thresholds are applied per increment.
+- Known limit: if a resumed rollout continues a cumulative counter from another file without
+  replaying that file's lines, analyzing both files counts the earlier usage twice. Analyze such
+  files separately, or compare with the `records_vs_cumulative_total_token_usage` cross-check.
 
 ## OpenCode
 

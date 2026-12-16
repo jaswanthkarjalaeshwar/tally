@@ -14,7 +14,7 @@ import os
 from ..inputs import LineReader, safe_child_file
 from ..model import Event, Usage
 from ..util import as_count, as_number, parse_iso
-from .base import (apply_result, new_tool, set_delegation, set_input, set_target, stamp,
+from .base import (apply_result, clean, new_tool, set_delegation, set_input, set_target, stamp,
                    text_of_blocks)
 
 ADAPTER_VERSION = "claude-code/1"
@@ -166,7 +166,7 @@ def _parse_file(ctx, st, session_ids):
             if t in KNOWN_IGNORED:
                 ctx.coverage.ignored_types["claude-code:" + t] += 1
             else:
-                ctx.coverage.unknown_types["claude-code:" + t[:60]] += 1
+                ctx.coverage.unknown_types["claude-code:" + (clean(t, 60) or "?")] += 1
             continue
         uuid = obj.get("uuid") if isinstance(obj.get("uuid"), str) else None
         if uuid:
@@ -175,7 +175,7 @@ def _parse_file(ctx, st, session_ids):
                 continue
             seen_uuids.add(uuid)
         ctx.coverage.entry_types["claude-code:" + t] += 1
-        sid = obj.get("sessionId") if isinstance(obj.get("sessionId"), str) else None
+        sid = clean(obj.get("sessionId"), 100)
         if sid is None:
             sid = default_sid or os.path.basename(inp.path).rsplit(".", 1)[0]
         default_sid = default_sid or sid
@@ -197,7 +197,7 @@ def _parse_file(ctx, st, session_ids):
             agent.parent_id = "main"
             agent.link_basis = "assumed: parent not linked in trace"
         if st.role == "main" and not s.meta.get("version") and isinstance(obj.get("version"), str):
-            s.meta["version"] = obj.get("version")[:40]
+            s.meta["version"] = clean(obj.get("version"), 40)
         if t == "assistant":
             _assistant(ctx, s, st, obj, lineno, ts, agent_id, uuid)
         elif t == "user":
@@ -223,11 +223,11 @@ def _parse_file(ctx, st, session_ids):
 
 def _agent_for(obj, st):
     if st.role == "subagent":
-        aid = obj.get("agentId") if isinstance(obj.get("agentId"), str) else st.agent_hint
-        return (aid or "subagent")[:80], "subagent"
+        aid = clean(obj.get("agentId"), 80) or clean(st.agent_hint, 80)
+        return aid or "subagent", "subagent"
     if obj.get("isSidechain") is True:
-        aid = obj.get("agentId") if isinstance(obj.get("agentId"), str) else "sidechain"
-        return aid[:80], "subagent"
+        aid = clean(obj.get("agentId"), 80) or "sidechain"
+        return aid, "subagent"
     return "main", "main"
 
 
@@ -238,8 +238,8 @@ def _turn(st, agent_id):
 def _assistant(ctx, s, st, obj, lineno, ts, agent_id, uuid):
     inp = st.inp
     msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
-    model = msg.get("model") if isinstance(msg.get("model"), str) else None
-    model = model[:120] if model else None
+    raw_model = msg.get("model") if isinstance(msg.get("model"), str) else None
+    model = "<synthetic>" if raw_model == "<synthetic>" else clean(raw_model)
     if model and model != "<synthetic>":
         s.agent(agent_id).models[model] += 1
     if obj.get("isApiErrorMessage") is True:
@@ -249,9 +249,9 @@ def _assistant(ctx, s, st, obj, lineno, ts, agent_id, uuid):
         status = obj.get("apiErrorStatus")
         ev.info = {
             "status": status if isinstance(status, int) and not isinstance(status, bool) else None,
-            "error_type": obj.get("apiErrorType")[:60] if isinstance(obj.get("apiErrorType"), str) else None,
-            "rate_limit_status": rli.get("status")[:40] if isinstance(rli.get("status"), str) else None,
-            "rate_limit_type": rli.get("rateLimitType")[:40] if isinstance(rli.get("rateLimitType"), str) else None,
+            "error_type": clean(obj.get("apiErrorType"), 60),
+            "rate_limit_status": clean(rli.get("status"), 40),
+            "rate_limit_type": clean(rli.get("rateLimitType"), 40),
         }
         stamp(ctx, ev, ts, st.last_ts)
         s.add_event(ev)
@@ -373,7 +373,7 @@ def _user(ctx, s, st, obj, lineno, ts, agent_id):
                     aid = None
                     for k in ("agentId", "resumedAgentId", "revivedAgentId"):
                         if isinstance(tur.get(k), str):
-                            aid = tur[k][:80]
+                            aid = clean(tur[k], 80)
                             break
                     if aid:
                         tc.delegate_agent = aid
@@ -407,14 +407,14 @@ def _system(ctx, s, st, obj, lineno, ts, agent_id):
     if sub == "compact_boundary":
         meta = obj.get("compactMetadata") if isinstance(obj.get("compactMetadata"), dict) else {}
         ev = Event("compaction", st.inp.id, lineno, ts, agent_id, _turn(st, agent_id))
-        ev.info = {"trigger": meta.get("trigger")[:20] if isinstance(meta.get("trigger"), str) else None,
+        ev.info = {"trigger": clean(meta.get("trigger"), 20),
                    "pre_tokens": as_count(meta.get("preTokens"))}
         stamp(ctx, ev, ts, st.last_ts)
         s.add_event(ev)
     elif isinstance(sub, str) and "error" in sub:
         ev = Event("api_error", st.inp.id, lineno, ts, agent_id, _turn(st, agent_id))
         attempt = as_count(obj.get("retryAttempt"))
-        ev.info = {"status": None, "error_type": sub[:40], "retry_attempt": attempt,
+        ev.info = {"status": None, "error_type": clean(sub, 40), "retry_attempt": attempt,
                    "rate_limit_status": None, "rate_limit_type": None}
         stamp(ctx, ev, ts, st.last_ts)
         s.add_event(ev)
@@ -424,7 +424,7 @@ def _system(ctx, s, st, obj, lineno, ts, agent_id):
             stamp(ctx, r, ts, st.last_ts)
             s.add_event(r)
     elif isinstance(sub, str):
-        s.counters["system_" + sub[:40]] += 1
+        s.counters["system_" + (clean(sub, 40) or "")] += 1
 
 
 def _link_agents(ctx, s):

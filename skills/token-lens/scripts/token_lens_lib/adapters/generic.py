@@ -32,7 +32,7 @@ from ..errors import InputError, UsageError
 from ..inputs import LineReader, check_input_file, hash_file
 from ..model import Event, Usage
 from ..util import as_count, as_number, parse_time
-from .base import new_tool, stamp
+from .base import clean, new_tool, stamp
 
 ADAPTER_VERSION = "generic/1"
 PROVIDER = "generic"
@@ -196,22 +196,22 @@ def parse(ctx, path, ref, mapping=None, preset=None):
             ctx.coverage.ignored_types["generic:filtered"] += 1
             continue
         g = {k: resolve(rec, p) for k, p in fields.items()}
-        sid = str(g.get("session_id") or "generic")[:80]
+        sid = clean(str(g.get("session_id") or "generic"), 80) or "generic"
         sessions.add(sid)
         s = ctx.session(PROVIDER, sid, ADAPTER_VERSION)
         if inp.id not in s.inputs:
             s.inputs.append(inp.id)
         s.method = "mapping_" + sem["usage_mode"]
         s.reasoning_relation = sem.get("reasoning", "unknown")
-        agent_id = str(g.get("agent_id") or "main")[:80]
+        agent_id = clean(str(g.get("agent_id") or "main"), 80) or "main"
         parent = g.get("parent_agent_id")
         a = s.agent(agent_id, "subagent" if parent else "main")
         if parent and a.parent_id is None:
-            a.parent_id = str(parent)[:80]
+            a.parent_id = clean(str(parent), 80)
             a.link_basis = "mapping parent_agent_id"
         ts = parse_time(g.get("timestamp")) if not isinstance(g.get("timestamp"), float) else g.get("timestamp")
-        model = g.get("model") if isinstance(g.get("model"), str) else None
-        turn = str(g["turn_id"])[:80] if g.get("turn_id") is not None else None
+        model = clean(g.get("model"))
+        turn = clean(str(g["turn_id"]), 80) if g.get("turn_id") is not None else None
         ctx.coverage.entry_types["generic:record"] += 1
         vals = [as_count(g.get(k)) for k in ("input_tokens", "cached_input_tokens", "cache_write_tokens",
                                              "output_tokens", "reasoning_tokens")]
@@ -239,7 +239,7 @@ def parse(ctx, path, ref, mapping=None, preset=None):
                 u = Usage(uncached, cached, cw, None, None, out, reas, sem.get("reasoning", "unknown"))
                 ev = Event("request" if sem["usage_mode"] == "incremental" else "usage_increment",
                            inp.id, loc, ts, agent_id, turn)
-                ev.model = model[:120] if model else None
+                ev.model = model
                 ev.usage = u
                 ev.method = s.method
                 eid = g.get("event_id")
@@ -253,7 +253,7 @@ def parse(ctx, path, ref, mapping=None, preset=None):
                 stamp(ctx, ev, ts, last_ts)
                 s.add_usage(ev, policy="max" if sem["usage_mode"] == "incremental" else "min")
                 if model:
-                    a.models[model[:120]] += 1
+                    a.models[model] += 1
         if isinstance(g.get("tool_name"), str):
             tc = new_tool(g["tool_name"], str(g.get("tool_call_id")) if g.get("tool_call_id") is not None else None, "other")
             chars = as_count(g.get("tool_result_chars"))

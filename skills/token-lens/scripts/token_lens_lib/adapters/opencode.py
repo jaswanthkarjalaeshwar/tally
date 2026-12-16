@@ -27,7 +27,7 @@ from ..errors import InputError, UsageError
 from ..inputs import hash_file
 from ..model import Event, Usage
 from ..util import as_count, as_number, parse_epoch
-from .base import apply_result, new_tool, set_delegation, set_input, set_target, stamp, text_of_blocks
+from .base import apply_result, clean, new_tool, set_delegation, set_input, set_target, stamp, text_of_blocks
 
 ADAPTER_VERSION = "opencode/1"
 PROVIDER = "opencode"
@@ -211,13 +211,13 @@ def parse_db(ctx, path, ref, session_id=None, include_children=True):
             if kind != "main":
                 a.link_basis = "session_v2.parent_id"
                 if isinstance(row.get("agent"), str):
-                    a.label = row["agent"][:60]
+                    a.label = clean(row["agent"], 60)
             _session_row(s, row, agent_id)
             _messages(ctx, g, s, inp, sid, agent_id, has_parts)
             if include_children and "parent_id" in scols:
                 for child in g.select("session_v2", [c for c in SESSION_COLS if c in scols], where="parent_id = ?",
                                       params=(sid,), order="time_created"):
-                    queue.append((child, "child:" + str(child.get("id"))[:60], agent_id))
+                    queue.append((child, "child:" + (clean(str(child.get("id")), 60) or "unknown"), agent_id))
             if ctx.budget.stopped():
                 break
         _cross_check(s)
@@ -247,7 +247,7 @@ def _session_row(s, row, agent_id):
     }
     if agent_id == "main":
         if isinstance(row.get("version"), str):
-            s.meta["version"] = row["version"][:40]
+            s.meta["version"] = clean(row["version"], 40)
         if row.get("fork_session_id"):
             s.meta["forked"] = True
 
@@ -286,7 +286,7 @@ def _messages(ctx, g, s, inp, sid, agent_id, has_parts):
             continue
         ctx.coverage.records_parsed += 1
         mtype = row.get("type") if isinstance(row.get("type"), str) else data.get("type")
-        mid = str(row.get("id"))[:80]
+        mid = clean(str(row.get("id")), 80) or "unknown"
         message(ctx, s, inp, mid, mtype, data, row.get("time_created"), agent_id, last_ts, turn,
                 parts_by_msg.get(row.get("id")))
 
@@ -307,9 +307,9 @@ def _usage(tokens):
 def _model_id(data):
     m = data.get("model")
     if isinstance(m, dict) and isinstance(m.get("id"), str):
-        return m["id"][:120], (m.get("providerID")[:60] if isinstance(m.get("providerID"), str) else None)
+        return clean(m["id"]), clean(m.get("providerID"), 60)
     if isinstance(data.get("modelID"), str):
-        return data["modelID"][:120], data.get("providerID")[:60] if isinstance(data.get("providerID"), str) else None
+        return clean(data["modelID"]), clean(data.get("providerID"), 60)
     return None, None
 
 
@@ -318,7 +318,7 @@ def message(ctx, s, inp, mid, mtype, data, row_created, agent_id, last_ts, turn,
     ts = _time(data, "created", row_created)
     loc = mid
     turn_id = "t%d" % turn[0] if turn[0] else None
-    ctx.coverage.entry_types["opencode:%s" % (mtype if isinstance(mtype, str) else "<missing>")[:40]] += 1
+    ctx.coverage.entry_types["opencode:%s" % (clean(mtype, 40) or "<missing>")] += 1
     if mtype in ("assistant", "compaction"):
         model, provider_id = _model_id(data)
         if model:
@@ -336,7 +336,7 @@ def message(ctx, s, inp, mid, mtype, data, row_created, agent_id, last_ts, turn,
             if cost is not None and cost >= 0:
                 ev.recorded_cost = cost
             completed = _time(data, "completed")
-            ev.info = {"finish": data.get("finish")[:40] if isinstance(data.get("finish"), str) else None,
+            ev.info = {"finish": clean(data.get("finish"), 40),
                        "completed": completed}
             stamp(ctx, ev, ts, last_ts)
             s.add_usage(ev, policy="max")
@@ -344,8 +344,8 @@ def message(ctx, s, inp, mid, mtype, data, row_created, agent_id, last_ts, turn,
                 s.agent(agent_id).touch(completed)
         if mtype == "compaction":
             ev = Event("compaction", inp.id, loc, ts, agent_id, turn_id)
-            ev.info = {"trigger": data.get("reason")[:20] if isinstance(data.get("reason"), str) else None,
-                       "pre_tokens": None, "status": data.get("status")[:20] if isinstance(data.get("status"), str) else None}
+            ev.info = {"trigger": clean(data.get("reason"), 20), "pre_tokens": None,
+                       "status": clean(data.get("status"), 20)}
             stamp(ctx, ev, ts, last_ts)
             s.add_event(ev)
         if isinstance(data.get("error"), dict):
@@ -353,7 +353,7 @@ def message(ctx, s, inp, mid, mtype, data, row_created, agent_id, last_ts, turn,
             err = data["error"]
             name = err.get("name") or err.get("type") or err.get("_tag")
             ev.info = {"status": as_count((err.get("data") or {}).get("statusCode")) if isinstance(err.get("data"), dict) else None,
-                       "error_type": name[:60] if isinstance(name, str) else "error",
+                       "error_type": clean(name, 60) or "error",
                        "rate_limit_status": None, "rate_limit_type": None}
             stamp(ctx, ev, ts, last_ts)
             s.add_event(ev)
@@ -382,11 +382,11 @@ def message(ctx, s, inp, mid, mtype, data, row_created, agent_id, last_ts, turn,
     elif mtype == "idle":
         ev = Event("turn_end", inp.id, loc, ts, agent_id, turn_id)
         outcome = data.get("outcome")
-        ev.info = {"outcome": outcome[:20] if isinstance(outcome, str) else None}
+        ev.info = {"outcome": clean(outcome, 20)}
         stamp(ctx, ev, ts, last_ts)
         s.add_event(ev)
     elif isinstance(mtype, str):
-        s.counters["messages_" + mtype[:30]] += 1
+        s.counters["messages_" + (clean(mtype, 30) or "?")] += 1
         if ctx.content_analysis and isinstance(data.get("text"), str):
             ctx.observe_text(data.get("text"), "%s:%s" % (inp.id, mid), "%s message" % mtype[:30])
     if ts is not None:
@@ -428,7 +428,7 @@ def _tool_part(ctx, s, inp, loc, part, msg_ts, agent_id, turn_id, last_ts):
     meta = state.get("metadata") if isinstance(state.get("metadata"), dict) else {}
     child = meta.get("sessionId") or meta.get("sessionID")
     if kind == "delegate" and isinstance(child, str):
-        tc.delegate_agent = "child:" + child[:60]
+        tc.delegate_agent = "child:" + (clean(child, 60) or "unknown")
     if call_id:
         s.tool_index.setdefault(call_id, tc)
 
@@ -479,8 +479,8 @@ def parse_export(ctx, path, ref, max_bytes):
     if not isinstance(doc, dict) or not isinstance(doc.get("messages"), list):
         raise InputError("export JSON has no messages list")
     info = doc.get("info") if isinstance(doc.get("info"), dict) else (doc.get("session") if isinstance(doc.get("session"), dict) else {})
-    sid = info.get("id") if isinstance(info.get("id"), str) else os.path.basename(path)
-    s = ctx.session(PROVIDER, sid[:80], ADAPTER_VERSION)
+    sid = clean(info.get("id"), 80) or os.path.basename(path)
+    s = ctx.session(PROVIDER, sid, ADAPTER_VERSION)
     s.inputs.append(inp.id)
     s.reasoning_relation = "separate"
     s.method = "message_tokens"

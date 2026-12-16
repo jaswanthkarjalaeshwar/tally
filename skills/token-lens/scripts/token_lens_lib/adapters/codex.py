@@ -23,7 +23,7 @@ import re
 from ..inputs import LineReader
 from ..model import Event, Usage
 from ..util import as_count, parse_iso
-from .base import (apply_result, classify_shell_search, new_tool, parse_shell_read, patch_targets,
+from .base import (apply_result, classify_shell_search, clean, new_tool, parse_shell_read, patch_targets,
                    set_input, set_target, stamp, text_of_blocks)
 
 ADAPTER_VERSION = "codex/1"
@@ -149,7 +149,7 @@ def parse(ctx, path, ref):
         t = obj.get("type")
         payload = obj.get("payload")
         if not isinstance(t, str) or not isinstance(payload, dict):
-            ctx.coverage.unknown_types["codex:%s" % (t if isinstance(t, str) else "<missing type>")[:60]] += 1
+            ctx.coverage.unknown_types["codex:%s" % (clean(t, 60) or "<missing type>")] += 1
             continue
         ts = parse_iso(obj.get("timestamp"))
         if ts is None:
@@ -162,18 +162,19 @@ def parse(ctx, path, ref):
         if t == "session_meta":
             _meta(s, payload)
         elif t == "turn_context":
-            tid = payload.get("turn_id") if isinstance(payload.get("turn_id"), str) else None
-            model = payload.get("model") if isinstance(payload.get("model"), str) else None
+            tid = clean(payload.get("turn_id"), 80)
+            model = clean(payload.get("model"))
             if model:
-                st.model = model[:120]
+                st.model = model
                 s.agent("main").models[st.model] += 1
                 if tid:
                     st.turn_models[tid] = st.model
             if tid:
                 st.turn = tid
-            if isinstance(payload.get("effort"), str):
+            effort = clean(payload.get("effort"), 20)
+            if effort:
                 s.meta.setdefault("efforts", {})
-                s.meta["efforts"][payload["effort"][:20]] = s.meta["efforts"].get(payload["effort"][:20], 0) + 1
+                s.meta["efforts"][effort] = s.meta["efforts"].get(effort, 0) + 1
         elif t == "response_item":
             _response_item(ctx, s, st, payload, lineno, ts)
         elif t == "event_msg":
@@ -190,7 +191,7 @@ def parse(ctx, path, ref):
             ctx.coverage.ignored_types["codex:world_state"] += 1
             handled = None
         else:
-            ctx.coverage.unknown_types["codex:" + t[:60]] += 1
+            ctx.coverage.unknown_types["codex:" + (clean(t, 60) or "?")] += 1
             handled = None
         if handled:
             ctx.coverage.entry_types["codex:" + t] += 1
@@ -207,11 +208,11 @@ def _meta(s, p):
         return
     s.meta["session_meta_seen"] = True
     for key in ("cli_version", "originator", "source"):
-        v = p.get(key)
-        if isinstance(v, str):
-            s.meta[key] = v[:60]
+        v = clean(p.get(key), 60)
+        if v:
+            s.meta[key] = v
     if isinstance(p.get("id"), str):
-        s.meta["session_meta_id"] = p["id"][:80]
+        s.meta["session_meta_id"] = clean(p["id"], 80)
         if p["id"].lower() != s.id:
             s.counters["session_meta_id_differs_from_file_name"] += 1
 
@@ -272,8 +273,8 @@ def _response_item(ctx, s, st, p, lineno, ts):
         if ctx.content_analysis:
             ctx.observe_text(text, "%s:L%d" % (inp.id, lineno), "tool result")
     elif pt == "message":
-        role = p.get("role") if isinstance(p.get("role"), str) else "unknown"
-        s.counters["messages_" + role[:20]] += 1
+        role = clean(p.get("role"), 20) or "unknown"
+        s.counters["messages_" + role] += 1
         ev = Event("message", inp.id, lineno, ts, "main", st.turn)
         ev.info = {"role": role[:20]}
         stamp(ctx, ev, ts, st.last_ts)
@@ -288,7 +289,7 @@ def _response_item(ctx, s, st, p, lineno, ts):
         stamp(ctx, ev, ts, st.last_ts)
         s.add_event(ev)
     elif isinstance(pt, str):
-        s.counters["response_item_" + pt[:40]] += 1
+        s.counters["response_item_" + (clean(pt, 40) or "?")] += 1
 
 
 def _event_msg(ctx, s, st, p, lineno, ts, obj):
@@ -333,7 +334,7 @@ def _event_msg(ctx, s, st, p, lineno, ts, obj):
         ctx.coverage.ignored_types["codex:event_msg:" + pt] += 1
         return None
     else:
-        ctx.coverage.unknown_types["codex:event_msg:%s" % (pt if isinstance(pt, str) else "<missing>")[:60]] += 1
+        ctx.coverage.unknown_types["codex:event_msg:%s" % (clean(pt, 60) or "<missing>")] += 1
         return None
     return True
 
@@ -393,8 +394,8 @@ def _record(ctx, s, st, p, lineno, ts):
         s.counters["records_without_usage"] += 1
         return
     rid = p.get("response_id") if isinstance(p.get("response_id"), str) else None
-    tid = p.get("turn_id") if isinstance(p.get("turn_id"), str) else st.turn
-    thread = p.get("thread_id") if isinstance(p.get("thread_id"), str) else None
+    tid = clean(p.get("turn_id"), 80) or st.turn
+    thread = clean(p.get("thread_id"), 60)
     agent_id = "main"
     if thread and thread.lower() != s.id and thread != s.meta.get("session_meta_id"):
         agent_id = "thread:" + thread[:40]
@@ -402,10 +403,9 @@ def _record(ctx, s, st, p, lineno, ts):
         if a.parent_id is None:
             a.parent_id = "main"
             a.link_basis = "token_usage_record.thread_id (semantics unverified)"
-    model = p.get("model") if isinstance(p.get("model"), str) else None
-    model = (model or st.turn_models.get(tid) or st.model)
+    model = clean(p.get("model")) or st.turn_models.get(tid) or st.model
     ev = Event("request", st.inp.id, lineno, ts, agent_id, tid)
-    ev.model = model[:120] if model else None
+    ev.model = model
     ev.usage = u
     ev.method = "response_record"
     if rid:

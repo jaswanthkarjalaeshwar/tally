@@ -5,7 +5,7 @@ import shlex
 
 from ..fingerprint import internal, normalize_path
 from ..model import InputFile, Session, ToolCall
-from ..sanitize import detect_instructions
+from ..sanitize import detect_instructions, safe_label
 from ..util import canonical_json, json_text_len, stable_id
 
 # Tool kinds: read, search, write, shell, shell_io, web, delegate, coordinate, meta, mcp, other.
@@ -145,13 +145,21 @@ def set_delegation(ctx, tc, prompt, subagent_type=None):
         if ctx.content_analysis:
             tc.text_sample = prompt[:4096]
     if isinstance(subagent_type, str):
-        tc.subagent_type = subagent_type[:80]
+        tc.subagent_type = clean(subagent_type, 80)
+
+
+def clean(value, limit=120):
+    """Identifier-like strings from traces (model, session, agent ids): sanitized and redacted."""
+    if not isinstance(value, str) or not value:
+        return None
+    return safe_label(value, limit) or None
 
 
 def new_tool(name, call_id, kind):
-    name = name if isinstance(name, str) and name else "unknown"
-    call_id = call_id if isinstance(call_id, str) and call_id else None
-    return ToolCall(call_id, name[:200], kind)
+    """Tool names come from untrusted traces: strip hidden characters, redact, cap length."""
+    name = safe_label(name, 120) if isinstance(name, str) and name else "unknown"
+    call_id = call_id[:200] if isinstance(call_id, str) and call_id else None
+    return ToolCall(call_id, name or "unknown", kind)
 
 
 # ------------------------------------------------------------ shell parsing

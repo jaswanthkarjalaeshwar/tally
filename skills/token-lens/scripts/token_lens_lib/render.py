@@ -1,6 +1,18 @@
 """Markdown rendering. Untrusted values appear only inside code spans or fenced blocks."""
 
+import re
+
 from .sanitize import safe_label
+
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]<>#|~])")
+
+
+def _esc(text):
+    """Free text that may contain trace-derived values: sanitize and escape Markdown syntax."""
+    if text is None:
+        return ""
+    clean = safe_label(str(text), 600) or ""
+    return _MD_SPECIAL.sub(r"\\\1", clean)
 
 
 def _n(v):
@@ -34,7 +46,7 @@ def _secs(v):
 
 def _code(v):
     s = safe_label(v, 100)
-    return "`%s`" % s if s else "-"
+    return "`%s`" % s.replace("|", "\\|") if s else "-"
 
 
 def _header(rep, title):
@@ -44,7 +56,7 @@ def _header(rep, title):
                  % (st["state"], rep["execution"]["mode"], rep["scope"].get("command"), rep["tool"]["version"]))
     if st["reasons"]:
         lines.append("")
-        lines.append("Partial because: " + "; ".join(st["reasons"]))
+        lines.append("Partial because: " + _esc("; ".join(st["reasons"])))
     return lines
 
 
@@ -53,22 +65,22 @@ def _footer(rep, detail):
     if rep.get("warnings"):
         lines += ["", "## Warnings", ""]
         for w in rep["warnings"][: (50 if detail == "full" else 8)]:
-            lines.append("- %s: %s" % (w["code"], w["message"]))
+            lines.append("- %s: %s" % (w["code"], _esc(w["message"])))
         if detail != "full" and len(rep["warnings"]) > 8:
             lines.append("- (%d more in the JSON report)" % (len(rep["warnings"]) - 8))
     if rep.get("security_events"):
         lines += ["", "## Security events", ""]
         for e in rep["security_events"]:
-            lines.append("- %s (%s): %s" % (e["kind"], e["action"], e["detail"]))
+            lines.append("- %s (%s): %s" % (e["kind"], e["action"], _esc(e["detail"])))
     cov = rep.get("coverage") or {}
     if cov.get("skipped") or cov.get("unsupported") or cov.get("notes"):
         lines += ["", "## Coverage", ""]
         for s in cov.get("skipped", []):
-            lines.append("- skipped %s: %s" % (_code(s.get("ref")), s.get("reason")))
+            lines.append("- skipped %s: %s" % (_code(s.get("ref")), _esc(s.get("reason"))))
         for s in cov.get("unsupported", []):
-            lines.append("- unsupported %s: %s" % (_code(s.get("ref")), s.get("reason")))
+            lines.append("- unsupported %s: %s" % (_code(s.get("ref")), _esc(s.get("reason"))))
         for n in cov.get("notes", [])[: (30 if detail == "full" else 5)]:
-            lines.append("- " + n)
+            lines.append("- " + _esc(n))
     if rep.get("next_actions"):
         lines += ["", "## Recommendations (advisory)", ""]
         for a in rep["next_actions"]:
@@ -76,7 +88,7 @@ def _footer(rep, detail):
     if rep.get("unresolved_questions"):
         lines += ["", "## Open questions", ""]
         for q in rep["unresolved_questions"]:
-            lines.append("- " + q)
+            lines.append("- " + _esc(q))
     return lines
 
 
@@ -178,7 +190,7 @@ def render_analyze(rep, detail="summary"):
         lines.append("No inefficiency patterns detected by the deterministic rules.")
     for f in fs[: (len(fs) if detail == "full" else 10)]:
         lines.append("- [%s] **%s** %s: %s (confidence %s; evidence %s)"
-                     % (f["id"], f["severity"], f["category"], f["title"], f["confidence"]["level"],
+                     % (f["id"], f["severity"], f["category"], _esc(f["title"]), f["confidence"]["level"],
                         ", ".join(f["evidence"][:4]) + (" ..." if len(f["evidence"]) > 4 else "")))
     if detail != "full" and len(fs) > 10:
         lines.append("- (%d more findings in the JSON report or with --detail full)" % (len(fs) - 10))
