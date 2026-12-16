@@ -1,0 +1,14 @@
+[
+  "Why is this agent using so many tokens?",
+  "Analyze this session's cost.",
+  "Where are my agents duplicating work?",
+  "Why is my coding agent taking so long?",
+  "How much did my last Claude Code session cost in API terms?",
+  "Break down the token usage of this Codex rollout file by model and tool.",
+  "My OpenCode session burned through a lot of tokens, can you find the waste?",
+  "Did my subagents re-read the same files over and over?",
+  "Which tool calls in this transcript produced huge outputs?",
+  "Is prompt caching working in my agent sessions?",
+  "Find loops or repeated failing commands in this agent trace.",
+  "How long was the agent actually active versus waiting in this session?"
+]

@@ -1,0 +1,12 @@
+{
+  "name": "token-lens",
+  "owner": { "name": "TokenLens maintainers" },
+  "description": "TokenLens agent skill: where agent sessions spend tokens, time and money, with evidence-backed inefficiency findings.",
+  "plugins": [
+    {
+      "name": "token-lens",
+      "source": "./",
+      "description": "Analyze Claude Code, Codex and OpenCode session traces for token, time and cost efficiency."
+    }
+  ]
+}

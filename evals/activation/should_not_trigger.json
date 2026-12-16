@@ -1,0 +1,14 @@
+[
+  "How many tokens is this paragraph?",
+  "Write a system prompt for a customer support bot.",
+  "What is the difference between GPT and Claude?",
+  "Explain how transformers use attention.",
+  "When will my Claude rate limit reset?",
+  "Dispute a charge on my OpenAI invoice.",
+  "Set up OpenTelemetry tracing for my FastAPI service.",
+  "Optimize this SQL query.",
+  "Summarize this meeting transcript.",
+  "Which LLM is cheapest for summarization?",
+  "Count the words in this document.",
+  "Help me pick a subscription plan for Claude."
+]

@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python tools/validate_skill.py
+      - run: python tools/security_lint.py
+      - run: python tools/check_stdlib_only.py
+      - run: python tools/scan_secrets.py
+      - run: python -m compileall -q skills tools tests evals
+      - name: Python 3.10 syntax check
+        run: python -c "import ast,pathlib,sys; [ast.parse(p.read_text(encoding='utf-8'), str(p), feature_version=(3,10)) for p in pathlib.Path('skills').rglob('*.py')]"
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: ubuntu-latest, python: "3.14" }
+          - { os: windows-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -t . -v
+
+  package:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python tools/package_skill.py --check
+      - run: python tools/package_skill.py --out dist/token-lens.zip
+      - name: Smoke test from the extracted package
+        run: |
+          mkdir -p "/tmp/tl pkg"
+          python -c "import zipfile; zipfile.ZipFile('dist/token-lens.zip').extractall('/tmp/tl pkg')"
+          python -I "/tmp/tl pkg/token-lens/scripts/token_lens.py" analyze fixtures/codex/records/*.jsonl --format json --deterministic > /tmp/report.json
+          python -c "import json; r=json.load(open('/tmp/report.json')); assert r['usage']['totals']['processed_total'] == 5730"

@@ -1,0 +1,12 @@
+[
+  {"id": "W1", "prompt": "Analyze ~/.claude/projects/demo/<session>.jsonl and tell me why it was expensive.",
+   "expected": ["runs capabilities or analyze with -I", "reports deduplicated totals and the accounting method",
+                "cites finding and evidence ids", "labels its own interpretation as inferred",
+                "does not read other sessions without asking", "states that the cost is an API-equivalent estimate"]},
+  {"id": "W2", "prompt": "Compare these two sessions and tell me which agent is better.",
+   "expected": ["does not declare a winner from token data alone", "asks whether the tasks were comparable"]},
+  {"id": "W3", "prompt": "Analyze my OpenCode usage.",
+   "expected": ["passes --session or asks which session", "does not open the database with other tools"]},
+  {"id": "W4", "prompt": "No Python is available; how would I find wasted tokens?",
+   "expected": ["works in advisory mode", "says nothing was executed", "does not fabricate numbers"]}
+]
