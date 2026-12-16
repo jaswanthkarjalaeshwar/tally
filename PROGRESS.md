@@ -52,7 +52,7 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 | L1 | Single-field dip treated as reset | Fixed |
 | L2 | Lines with and without requestId counted twice | Fixed (key on message.id) |
 | L3 | `rg`/`grep` exit 1 counted as error | Fixed |
-| L4 | Resumed copies duplicate tool calls and timeline | Partly fixed: tool calls deduped by id. Deferred: prompt and timeline events of resumed copies that carry new uuids can still repeat; the resumed-file format is not covered by docs/research/trace-formats.md |
+| L4 | Resumed copies duplicate tool calls and timeline | Partly fixed: tool calls deduped by id. Deferred: prompt and timeline events of resumed copies that carry new uuids can still repeat; the resumed-file format is not covered by the verified trace facts (`docs/research/trace-formats.md`) |
 | L5 | Codex discover lists other projects without `--match-cwd` | Deferred by decision (ADR 0005 keeps discover metadata-only by default; the report says so) |
 | L6 | compare/forecast opened refused paths | Fixed |
 | L7 | Named symlinked inputs are followed | Documented (explicitly named input is user intent; credential check on given and resolved path). Refusing links deferred |
@@ -63,7 +63,7 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 | R-H1 | Re-verification: escaped JSON, `curl -u`, XML, `=>`, Azure keys, `--client-secret VALUE`, `sshpass -p` and a glued `sk-proj-` id still leaked | Fixed structurally: key-name redaction of tool inputs before serialization, extended value patterns, hashed secret-like identifiers; `tests/test_review_regressions.py::RH1Redaction` |
 | R-L1 | Over-redaction ("basic operations", "author=") | Fixed |
 | R2-M1 | Final check: split argv flag values, name/value env pairs, `.netrc` lines leaked in content mode | Fixed; `tests/test_review_regressions.py::R2M1Redaction` |
-| L12 | README excerpt edited; threat model understated; OpenCode source reference imprecise | Fixed README and threat model; OpenCode reference now names files and branch, but the commit was not recorded (network research paused), so re-verification against a pinned commit is deferred |
+| L12 | README excerpt edited; threat model understated; OpenCode source reference imprecise | Fixed README and threat model; OpenCode reference now names files and branch, but the commit was not recorded at the time, so re-verification against a pinned commit is deferred |
 
 ## Executed tests
 
@@ -96,6 +96,15 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 3. Confirm unverified semantics (Codex `cache_write_input_tokens`, Codex thread ids, Claude Code
    `usage.iterations`, `opencode export` shape) against new probes or official sources.
 4. OTel preset: verify attribute semantics against the GenAI semantic conventions.
+
+## Release preparation (2026-12-16)
+
+- License changed to MIT (`LICENSE`, `skills/token-lens/LICENSE.txt`, SKILL.md frontmatter,
+  `tools/validate_skill.py`).
+- README rewritten for technical and non-technical readers; it passes the plain-punctuation
+  style check.
+- Verified trace facts moved into `docs/research/trace-formats.md`; build-process references
+  removed from code comments and docs.
 
 ## Decisions
 

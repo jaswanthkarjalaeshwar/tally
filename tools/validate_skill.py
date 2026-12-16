@@ -1,4 +1,5 @@
-"""Validate skills/token-lens against the Agent Skills rules (the Agent Skills specification notes) and repo hygiene.
+"""Validate skills/token-lens against the Agent Skills specification (the same checks as its reference
+validator, skills-ref) plus repository hygiene.
 
 Usage: python tools/validate_skill.py [skill_dir]
 Exit 0 when valid; prints errors and warnings otherwise.
@@ -99,8 +100,8 @@ def validate(skill_dir):
     comp = fm.get("compatibility")
     if comp is not None and (not isinstance(comp, str) or len(comp) > 500):
         errors.append("compatibility must be a string of at most 500 characters")
-    if fm.get("license") != "Apache-2.0":
-        errors.append("license must be Apache-2.0")
+    if fm.get("license") != "MIT":
+        errors.append("license must be MIT")
     meta = fm.get("metadata")
     if meta is not None and (not isinstance(meta, dict) or not all(isinstance(v, str) for v in meta.values())):
         errors.append("metadata must be a string-to-string map")

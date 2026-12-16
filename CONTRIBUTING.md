@@ -1,5 +1,7 @@
 # Contributing
 
+Contributions are accepted under the MIT license that covers this project (see `LICENSE`).
+
 - Python 3.10 or newer, standard library only in `skills/token-lens/`. Tests use `unittest`.
 - Run before sending a change:
   - `python -m unittest discover -s tests -t . -v`

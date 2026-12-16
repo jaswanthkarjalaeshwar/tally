@@ -1,6 +1,6 @@
 """Claude Code adapter (main transcript plus linked subagents/agent-*.jsonl).
 
-Accounting facts (docs/research/trace-formats.md): one API response is written as several
+Accounting facts (docs/research/trace-formats.md in the repository): one API response is written as several
 assistant lines that repeat identical usage; usage is counted once per
 (message.id, requestId). input_tokens excludes cache reads and writes.
 cache_creation.{ephemeral_5m,ephemeral_1h} is a breakdown of

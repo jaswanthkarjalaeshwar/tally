@@ -1,7 +1,8 @@
 # Adapters and format facts
 
 Labels: VERIFIED (checked against the provider's source or a metadata-only probe of real
-traces), UNVERIFIED (handled defensively). Unknown fields are ignored; unknown entry types are
+traces; the probe facts are in `docs/research/trace-formats.md` of the repository), UNVERIFIED
+(handled defensively). Unknown fields are ignored; unknown entry types are
 skipped and counted in `coverage.unknown_types`.
 
 ## Claude Code (`claude-code/1`)

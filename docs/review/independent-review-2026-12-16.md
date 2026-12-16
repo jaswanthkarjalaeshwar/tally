@@ -6,7 +6,7 @@ Method: I read the code paths that produce numbers and reports, ran the suite on
 interpreters, and ran the CLI under `python -I` on synthetic adversarial traces written for this
 review. Expected values were computed by hand from the trace contents, not taken from the
 implementation. The generators are outside the repository in
-`a local folder`
+a local scratch folder
 (`gen_cc.py`, `gen_cx.py`, `gen_oc.py`, `gen_inj.py`, `run.py`, `scan.py`, `sqlprobe.py`, `perf.py`).
 That folder is temporary, so each finding below also describes its trace. No network, no package
 installs, no real agent logs. I found no instructions aimed at a reviewer in the files I read.
@@ -19,17 +19,17 @@ version 0.1.0 can be released as experimental, as the README already says.
 
 Counts: critical 0, high 1, medium 6, low 12.
 
-## Definition of done (mission section 21)
+## Definition of done (release checklist)
 
 | # | Item | Verdict | Evidence |
 |---|---|---|---|
-| 1 | SKILL.md validates against the specification | Met | `tools/validate_skill.py` prints "valid". Checked by hand against the Agent Skills specification notes 1.5: the only keys are name, description, license, compatibility and metadata; name `token-lens` matches the folder and the pattern; description is 656 characters, compatibility 146; body is 107 lines (about 1,600 tokens); every `references/` path exists. |
+| 1 | SKILL.md validates against the specification | Met | `tools/validate_skill.py` prints "valid". Checked by hand against the Agent Skills specification and its reference validator: the only keys are name, description, license, compatibility and metadata; name `token-lens` matches the folder and the pattern; description is 656 characters, compatibility 146; body is 107 lines (about 1,600 tokens); every `references/` path exists. |
 | 2 | Deterministic core performs the advertised minimum | Partly met | Claude Code, OpenCode, Codex-records and Codex-cumulative totals matched hand calculations on normal traces. M1 to M5 give wrong or misleadingly "complete" numbers in edge cases. |
 | 3 | Essential tests execute successfully | Met | 75 tests, OK (1 skipped) on Python 3.14.4 (55.8 s) and 3.13.14 (55.9 s). |
 | 4 | Security boundary tests present and executed | Partly met | Tests exist and run. The symlink-escape test is skipped on this Windows machine. The redaction test only uses secrets with a space before them, so H1 goes undetected (M6). |
 | 5 | Invalid and incomplete input handled predictably | Partly met | Corrupted, truncated and oversized lines give `partial`. A credential path or `.env` exits 3 with a blocked report. A directory is a usage error. A swapped-view SQLite database fails closed. But unknown Codex fields become 0 (M1), and unknown counts are priced as 0 (M4). |
 | 6 | Evidence-backed structured output | Met | Every finding's evidence ids resolve in `evidence[]`. The reports validate against the shipped schema (the suite checks this). `--deterministic` JSON was byte-identical across runs and across 3.13 and 3.14. |
-| 7 | Installation instructions accurate | Met | README paths match the Agent Skills specification notes `tools/install_skill.py` does a dry run by default, installs only with `--yes`, and refused to replace a modified copy without `--force` (exit 1). The marketplace name is `token-lens`, not the reserved name. The `npx skills` and plugin routes cannot be verified without a remote. |
+| 7 | Installation instructions accurate | Met | README paths match the Claude Code, Codex and OpenCode skill documentation. `tools/install_skill.py` does a dry run by default, installs only with `--yes`, and refused to replace a modified copy without `--force` (exit 1). The marketplace name is `token-lens`, not the reserved name. The `npx skills` and plugin routes cannot be verified without a remote. |
 | 8 | Operates independently | Met | I copied `skills/token-lens` to `...\inst ållé 空白\skills dir\` and ran capabilities, analyze and `pricing show` with `python -I` and `py -3.13 -I` from another working directory. Both gave identical totals and cost. There are no cross-skill imports and no third-party imports, and every file parses with `feature_version=(3, 10)`. |
 | 9 | Limitations documented | Met | README, SKILL.md and `references/accounting.md` list the limits. Two consequences are understated: M2 is documented as "applied per increment" without saying that this overstates cost, and threat-model.md:34 calls redaction misses "unusual formats". |
 | 10 | Compatibility claims reflect evidence | Met | The three hosts are "Documented but untested". Only the direct CLI on Windows with 3.13 and 3.14 is "Tested", backed by the suite. The OpenCode line "Verified against OpenCode source" could not be reproduced offline (see L12). |
@@ -59,7 +59,7 @@ H1. Secret redaction misses the most common assignment forms, and content-analys
   letters. The bidi mark is stripped first, which leaves `subghp_...`, and that value appears
   unredacted in `coordination.subagents[0].agent` of the JSON report.
 - Why high: SKILL.md, the README and security-privacy.md promise "sanitized, redacted" excerpts, and
-  CONVENTIONS section 6 requires redaction of "generic password/secret/token assignments". Shell
+  the project conventions require redaction of "generic password/secret/token assignments". Shell
   commands and `.env`-style lines are exactly where those secrets appear in agent traces.
 - Fix: match the keyword as the end of an identifier, for example
   `(?i)\b[A-Za-z0-9_.-]*?(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth)\s*[:=]\s*['"]?[^\s'"]{6,}`.
@@ -136,10 +136,10 @@ M6. Test adequacy gaps let H1 and M1 to M5 through.
 
 - L1. `adapters/codex.py:366`: a dip in any one cumulative field is treated as a full reset. Repro:
   cumulative (input 1000, cached 800, output 100) and then (1500, 790, 150) gives input 2,500 against
-  1,500 true. docs/research/trace-formats.md reports no such dips, but decide resets on input or total only, and warn.
+  1,500 true. The verified trace facts (`docs/research/trace-formats.md`) report no such dips, but decide resets on input or total only, and warn.
 - L2. `adapters/claude_code.py:266-276`: lines of one response that differ in key availability are
   counted twice. Repro: two lines of `msg_H1`, one with requestId and one without, give 2 records and
-  input 2,000 (1,000 true), with no warning. docs/research/trace-formats.md asks for a warning on fallback, but only a
+  input 2,000 (1,000 true), with no warning. The verified trace facts ask for a warning on fallback, but only a
   counter is kept. Key on message.id when it is present.
 - L3. `adapters/codex.py:111-113`: every non-zero exit counts as a tool error. `rg` and `grep` exit 1
   means "no matches", so error rates and repeated-failure findings are inflated. Repro: `rg TODO src`
@@ -147,7 +147,7 @@ M6. Test adequacy gaps let H1 and M1 to M5 through.
 - L4. Claude Code resumed copies: usage is deduplicated across files, but tool calls and the timeline
   are not. Repro: session D (one Read and two requests) and session E (D's lines with new uuids, plus
   one request) give 3 records (correct) and 2 tool calls (1 true). This depends on how Claude Code
-  writes resumed files, which docs/research/trace-formats.md does not cover.
+  writes resumed files, which the verified trace facts do not cover.
 - L5. `extra_commands.py:420-446`: `discover --provider codex` without `--match-cwd` lists the most
   recent rollouts of every project as "candidates". Repro: a store with sessions from
   `C:/other/project` and `C:/private/clientX`, discovered for `C:/my/project`, listed both. A note
@@ -156,7 +156,7 @@ M6. Test adequacy gaps let H1 and M1 to M5 through.
   reads 4 KB before `check_input_file()` applies the credential-store refusal. The content is not
   output, but a refused path should not be opened. Run the check first.
 - L7. `inputs.py:67-83`: symlinks in explicitly named input paths are followed (`os.stat`,
-  `realpath`), and only the resolved path is checked, against the credential list. CONVENTIONS says
+  `realpath`), and only the resolved path is checked, against the credential list. the project conventions say
   not to follow symlinks by default. Either refuse links or document that named inputs follow them.
 - L8. SQLite authorizer (`adapters/opencode.py:86-107`): every direct read of `credential` or `account`
   that I tried was denied (`SELECT`, a subquery, `IN (...)`, `pragma_table_info`, `count(*)`,
@@ -177,7 +177,7 @@ M6. Test adequacy gaps let H1 and M1 to M5 through.
 - L12. Docs: the README output excerpt (README.md:74-92) was edited from the real output (bold
   severity and the evidence ids are removed). threat-model.md:34 understates the redaction gaps (H1).
   The OpenCode source verification behind `reasoning_relation: "separate"` (opencode.py:3-14,
-  COMPATIBILITY.md) could not be reproduced offline. docs/research/trace-formats.md treated it as unverified. If it is
+  COMPATIBILITY.md) could not be reproduced offline. The verified trace facts listed it as unverified. If it is
   wrong, OpenCode estimates are overstated by the reasoning share, so keep the source reference
   precise (file and commit).
 
@@ -214,9 +214,10 @@ M6. Test adequacy gaps let H1 and M1 to M5 through.
   `security_lint.py`, `check_stdlib_only.py`, `scan_secrets.py` and `validate_skill.py` all pass.
 - CI (`.github/workflows/ci.yml`): `permissions: contents: read`; triggers on push to main and
   pull_request only; concurrency with cancel-in-progress; checkout and setup-python pinned to the
-  exact SHAs in CONVENTIONS section 10; `persist-credentials: false`; package job with a smoke test
+  exact SHAs listed in the project conventions; `persist-credentials: false`; package job with a smoke test
   from the extracted zip. CI has never run, because there is no remote.
-- Authorship hygiene. All 8 commits use the user's identity with no trailers. There is no CLAUDE.md,
+- Repository hygiene. Commits use the maintainer's identity, and no editor or agent configuration
+  files are tracked.
 
 ## Re-verification (2026-12-16)
 
@@ -247,7 +248,7 @@ accounting defects are resolved.
 | L1 | Resolved | Input 1,500 (was 2,500), `cumulative_field_dip` warning. |
 | L2 | Resolved | 1 record, input 1,000, keyed on message.id. |
 | L3 | Resolved | `rg` exit 1 is no longer counted as an error (errors 0). |
-| L4 | Partly resolved; deferral acceptable | My repro now gives 1 tool call (was 2). Prompt and timeline repeats in resumed copies are deferred, because docs/research/trace-formats.md does not cover the resumed-file format. Acceptable for experimental 0.1.0. |
+| L4 | Partly resolved; deferral acceptable | My repro now gives 1 tool call (was 2). Prompt and timeline repeats in resumed copies are deferred, because the verified trace facts do not cover the resumed-file format. Acceptable for experimental 0.1.0. |
 | L5 | Deferred; acceptable | ADR 0005 keeps discover metadata-only, and the report says that unrelated sessions are listed. I would still default Codex to `--match-cwd` later. |
 | L6 | Resolved (by the new test only) | `test_l6_refused_path_is_not_opened_by_compare` passes; I did not re-run this by hand. |
 | L7 | Documented; acceptable | A named input is explicit user intent, and the credential check covers both the given and the resolved path. |

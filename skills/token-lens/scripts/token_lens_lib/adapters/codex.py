@@ -1,6 +1,6 @@
 """Codex rollout adapter (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl).
 
-Accounting (docs/research/trace-formats.md, codex-rs/protocol):
+Accounting (docs/research/trace-formats.md in the repository, codex-rs/protocol):
 1. When token_usage_record lines exist ("Best-effort Responses API usage
    observed for one completed response"), usage is summed once per unique
    response_id and cross-checked against the maximum thread_token_usage per

@@ -5,6 +5,8 @@ Semantic Versioning.
 
 ## [0.1.0] - Unreleased
 
+Licensed under the MIT license.
+
 ### Added
 - Adapters: Claude Code (main transcript plus linked subagents), Codex rollouts (per-response
   records or cumulative counters), OpenCode SQLite (read-only, allowlist authorizer) and

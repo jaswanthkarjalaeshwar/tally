@@ -115,7 +115,7 @@ class ClaudeCodeBasic(unittest.TestCase):
         for a in self.rep["next_actions"]:
             self.assertEqual(a["kind"], "advisory")
 
-    def test_coordination_and_outcomes(self):
+    def test_delegation_overhead_and_outcomes(self):
         co = self.rep["coordination"]
         self.assertEqual(co["totals"]["delegations"], 1)
         self.assertEqual(co["totals"]["subagent_processed_tokens"], 10650)
