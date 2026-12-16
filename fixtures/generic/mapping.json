@@ -1,0 +1,26 @@
+{
+  "schema": "token-lens.mapping",
+  "schema_version": "1.0.0",
+  "format": "jsonl",
+  "fields": {
+    "timestamp": "/ts",
+    "session_id": "/sid",
+    "agent_id": "/agent",
+    "parent_agent_id": "/parent",
+    "event_id": "/id",
+    "model": "/model",
+    "input_tokens": "/usage/prompt",
+    "cached_input_tokens": "/usage/cached",
+    "output_tokens": "/usage/completion",
+    "tool_name": "/tool/name",
+    "tool_call_id": "/tool/call",
+    "tool_error": "/tool/error",
+    "tool_result_chars": "/tool/out_chars"
+  },
+  "semantics": {
+    "usage_mode": "incremental",
+    "cached_input": "subset_of_input",
+    "reasoning": "unknown",
+    "dedupe": "event_id"
+  }
+}

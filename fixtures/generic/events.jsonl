@@ -1,0 +1,5 @@
+{"ts":"2026-12-05T12:00:00Z","sid":"g1","agent":"planner","kind":"llm","id":"e1","model":"gpt-5.4","usage":{"prompt":1000,"cached":400,"completion":100}}
+{"ts":"2026-12-05T12:00:05Z","sid":"g1","agent":"planner","kind":"tool","id":"e2","tool":{"name":"search","call":"c1","error":false,"out_chars":1200}}
+{"ts":"2026-12-05T12:00:09Z","sid":"g1","agent":"planner","kind":"llm","id":"e3","model":"gpt-5.4","usage":{"prompt":1600,"cached":1000,"completion":80}}
+{"ts":"2026-12-05T12:00:09Z","sid":"g1","agent":"planner","kind":"llm","id":"e3","model":"gpt-5.4","usage":{"prompt":1600,"cached":1000,"completion":80}}
+{"ts":"2026-12-05T12:00:30Z","sid":"g1","agent":"worker","parent":"planner","kind":"llm","id":"e4","model":"gpt-5.4-mini","usage":{"prompt":3000,"cached":0,"completion":300}}

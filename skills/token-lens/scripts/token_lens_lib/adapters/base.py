@@ -23,6 +23,7 @@ class ParseContext:
         self.fp = fingerprinter
         self.sessions = {}
         self.inputs = []
+        self.usage_index = {}
         self._seq = 0
         self.content_samples = 0
 
@@ -40,6 +41,7 @@ class ParseContext:
         s = self.sessions.get(key)
         if s is None:
             s = Session(provider, session_id, adapter_version)
+            s.usage_index = self.usage_index
             self.sessions[key] = s
         return s
 

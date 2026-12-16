@@ -1,0 +1,319 @@
+{
+  "schema": "token-lens.pricing",
+  "schema_version": "1.0.0",
+  "provider": "openai",
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "retrieved_at": "2026-12-16",
+  "default_cache_write": "cache_write_30m",
+  "sources": [
+    {
+      "url": "https://developers.openai.com/api/docs/pricing",
+      "retrieved_at": "2026-12-16",
+      "note": "Standard tier text token prices; short context up to 272,000 input tokens, long above"
+    }
+  ],
+  "notes": [
+    "effective_from null means the price was verified current on retrieved_at; earlier applicability is not verified.",
+    "Prices listed as '-' on the source page are null here and stay unknown.",
+    "Fast mode (formerly priority), Flex, Batch, regional processing (+10% for models released on or after 2026-03-05) and FedRAMP uplifts are not applied: Codex traces do not record them.",
+    "Cache writes without a TTL breakdown are priced at the 30-minute write rate (assumption)."
+  ],
+  "models": [
+    {
+      "model": "gpt-5.6-sol",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 5.0,
+        "output": 30.0,
+        "cache_read": 0.5,
+        "cache_write_30m": 6.25,
+        "cache_write_12h": 12.5
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 10.0,
+          "cache_read": 1.0,
+          "output": 45.0,
+          "cache_write_30m": 12.5,
+          "cache_write_12h": 25.0
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.6-terra",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 2.0,
+        "output": 12.0,
+        "cache_read": 0.2,
+        "cache_write_30m": 2.5,
+        "cache_write_12h": 5.0
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 4.0,
+          "cache_read": 0.4,
+          "output": 18.0,
+          "cache_write_30m": 5.0,
+          "cache_write_12h": 10.0
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.6-luna",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 0.2,
+        "output": 1.2,
+        "cache_read": 0.02,
+        "cache_write_30m": 0.25,
+        "cache_write_12h": 0.5
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 0.4,
+          "cache_read": 0.04,
+          "output": 1.8,
+          "cache_write_30m": 0.5,
+          "cache_write_12h": 1.0
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.5",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 5.0,
+        "output": 30.0,
+        "cache_read": 0.5,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 10.0,
+          "cache_read": 1.0,
+          "output": 45.0
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.5-pro",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 30.0,
+        "output": 180.0,
+        "cache_read": null,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 60.0,
+          "cache_read": null,
+          "output": 270.0
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.4",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 2.5,
+        "output": 15.0,
+        "cache_read": 0.25,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 5.0,
+          "cache_read": 0.5,
+          "output": 22.5
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.4-pro",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 30.0,
+        "output": 180.0,
+        "cache_read": null,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": {
+        "threshold_prompt_tokens": 272000,
+        "prices": {
+          "input": 60.0,
+          "cache_read": null,
+          "output": 270.0
+        }
+      },
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 0.75,
+        "output": 4.5,
+        "cache_read": 0.075,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.4-nano",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 0.2,
+        "output": 1.25,
+        "cache_read": 0.02,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 1.75,
+        "output": 14.0,
+        "cache_read": 0.175,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.2",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 1.75,
+        "output": 14.0,
+        "cache_read": 0.175,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.2-pro",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 21.0,
+        "output": 168.0,
+        "cache_read": null,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-5.1",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 1.25,
+        "output": 10.0,
+        "cache_read": 0.125,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-4.1",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 2.0,
+        "output": 8.0,
+        "cache_read": 0.5,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    },
+    {
+      "model": "gpt-4.1-mini",
+      "aliases": [],
+      "effective_from": null,
+      "prices": {
+        "input": 0.4,
+        "output": 1.6,
+        "cache_read": 0.1,
+        "cache_write_30m": null,
+        "cache_write_12h": null
+      },
+      "fast": null,
+      "long_context": null,
+      "inference_geo_multipliers": null,
+      "status": "active"
+    }
+  ]
+}
