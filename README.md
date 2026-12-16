@@ -74,15 +74,15 @@ Pick one way:
 
 * Copy `skills/token-lens` into a folder from the table.
 * Run the installer from a clone of this repository. It prints a plan first and copies only when you add `--yes`. It never edits your agent settings.
-* Use the skills CLI: `npx skills add <owner>/token-lens --skill token-lens`
-* Use the Claude Code plugin route: `claude plugin marketplace add <owner>/token-lens` and then `claude plugin install token-lens@token-lens`
+* Use the skills CLI: `npx skills add jaswanthkarjalaeshwar/token-lens --skill token-lens`
+* Use the Claude Code plugin route: `claude plugin marketplace add jaswanthkarjalaeshwar/token-lens` and then `claude plugin install token-lens@token-lens`
 
 ```
 python tools/install_skill.py --agent claude-code --scope user --yes
 python tools/install_skill.py --agent all --scope project --project-dir . --yes
 ```
 
-`--agent all` installs one copy for Claude Code and one for Codex. OpenCode picks up either. Replace `<owner>` with the GitHub account that hosts this repository.
+`--agent all` installs one copy for Claude Code and one for Codex. OpenCode picks up either.
 
 ## Use it
 

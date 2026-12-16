@@ -1,6 +1,8 @@
 {
   "name": "token-lens",
-  "owner": { "name": "TokenLens maintainers" },
+  "owner": {
+    "name": "Jaswanth Karjala Eshwar"
+  },
   "description": "TokenLens agent skill: where agent sessions spend tokens, time and money, with evidence-backed inefficiency findings.",
   "plugins": [
     {
