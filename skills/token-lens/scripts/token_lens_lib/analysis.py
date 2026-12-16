@@ -248,10 +248,20 @@ def _active(times, threshold):
     return active, gaps
 
 
+def _tool_wait(gaps, intervals):
+    """Total length of idle gaps during which a tool call was pending (call issued, no result yet)."""
+    total = 0.0
+    for a, b in gaps:
+        if any(ta <= a and tb >= b for ta, tb in intervals):
+            total += b - a
+    return total
+
+
 def durations(sessions, idle_gap):
     per_session = []
     per_agent = []
     all_times = []
+    all_intervals = []
     agent_time_sum = 0.0
     for s in sessions:
         times = []
@@ -265,6 +275,7 @@ def durations(sessions, idle_gap):
                 end = ev.tool.result_ts
                 tool_intervals.append((ev.ts, end if end is not None else float("inf")))
         all_times.extend(times)
+        all_intervals.extend(tool_intervals)
         if not times:
             per_session.append({"session": s.id, "wall_clock_s": None, "active_s": None,
                                 "note": "no timestamps"})
@@ -290,12 +301,15 @@ def durations(sessions, idle_gap):
             per_agent.append({"session": s.id, "agent": aid, "kind": ag.kind if ag else None,
                               "start": iso(min(ts)), "end": iso(max(ts)),
                               "span_s": round(span, 3), "active_s": round(a_active, 3)})
+        waits = _tool_wait(gaps, tool_intervals)
         per_session.append({
             "session": s.id,
             "start": iso(min(times)),
             "end": iso(max(times)),
             "wall_clock_s": round(max(times) - min(times), 3),
             "active_s": round(active, 3),
+            "tool_wait_s": round(waits, 3),
+            "active_including_tool_waits_s": round(active + waits, 3),
             "idle_gaps": {"count": len(gaps), "total_s": round(sum(b - a for a, b in gaps), 3),
                           "longest": gap_rows},
             "critical_path": critical_path(s, spans),
@@ -303,8 +317,11 @@ def durations(sessions, idle_gap):
     overall = {}
     if all_times:
         active, gaps = _active(all_times, idle_gap)
+        waits = _tool_wait(gaps, all_intervals)
         overall = {"wall_clock_s": round(max(all_times) - min(all_times), 3),
                    "active_s": round(active, 3),
+                   "tool_wait_s": round(waits, 3),
+                   "active_including_tool_waits_s": round(active + waits, 3),
                    "idle_gaps_excluded": len(gaps),
                    "idle_gap_s_excluded": round(sum(b - a for a, b in gaps), 3)}
     return {

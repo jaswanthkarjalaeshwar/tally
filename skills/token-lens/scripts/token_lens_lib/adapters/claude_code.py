@@ -263,11 +263,12 @@ def _assistant(ctx, s, st, obj, lineno, ts, agent_id, uuid):
         if model == "<synthetic>" and u.is_zero():
             s.counters["synthetic_zero_usage_lines"] += 1
         else:
-            if mid and rid:
-                key = ("cc", mid, rid)
-            elif mid:
+            if mid:
+                # message.id identifies one API response; lines of that response may or may not
+                # carry requestId, so the key must not depend on it.
                 key = ("cc-m", mid)
-                s.counters["dedupe_key_message_id_only"] += 1
+                if not rid:
+                    s.counters["lines_without_request_id"] += 1
             elif rid:
                 key = ("cc-r", rid)
                 s.counters["dedupe_key_request_id_only"] += 1
@@ -338,15 +339,15 @@ def _tool_use(ctx, s, st, block, lineno, ts, agent_id):
         set_target(ctx, tc, inp_obj.get("path"))
     elif kind == "delegate":
         set_delegation(ctx, tc, inp_obj.get("prompt"), inp_obj.get("subagent_type"))
+    if call_id and not ctx.claim_tool_call(PROVIDER, call_id):
+        s.counters["duplicate_tool_call_ids"] += 1
+        return
     ev = Event("tool_call", st.inp.id, lineno, ts, agent_id, _turn(st, agent_id))
     ev.tool = tc
     stamp(ctx, ev, ts, st.last_ts)
     s.add_event(ev)
     if call_id:
-        if call_id in s.tool_index:
-            s.counters["duplicate_tool_call_ids"] += 1
-        else:
-            s.tool_index[call_id] = tc
+        s.tool_index[call_id] = tc
     if ctx.content_analysis and kind == "delegate":
         ctx.observe_text(tc.text_sample, ev.ref(), "delegation prompt")
 

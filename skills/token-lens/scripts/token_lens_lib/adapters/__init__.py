@@ -3,7 +3,7 @@
 import os
 
 from ..errors import BlockedError, InputError, UsageError
-from ..inputs import check_input_file, display_ref, sniff
+from ..inputs import check_input_file, display_ref, hash_file, sniff
 from . import claude_code, codex, opencode
 
 PROVIDERS = ("auto", "claude-code", "codex", "opencode", "generic")
@@ -19,11 +19,19 @@ def detect(path):
     return info
 
 
+def _duplicate(ctx, ref, reason):
+    ctx.coverage.skipped.append({"ref": ref, "reason": reason, "duplicate": True})
+    ctx.coverage.duplicate_inputs += 1
+    ctx.warnings.add("duplicate_input", "%s skipped: %s" % (ref, reason))
+
+
 def load(ctx, paths, provider="auto", session_id=None, include_subagents=True, mapping=None,
          preset=None):
     """Parse every input into ctx.sessions. Refused inputs are recorded, not fatal, unless all fail."""
     loaded = 0
     errors = []
+    seen_paths = {}
+    seen_hashes = {}
     for raw in paths:
         try:
             real, size = check_input_file(raw, ctx.budget.max_file_bytes)
@@ -33,6 +41,17 @@ def load(ctx, paths, provider="auto", session_id=None, include_subagents=True, m
             errors.append(exc)
             continue
         ref = display_ref(raw)
+        canon = os.path.normcase(os.path.realpath(real))
+        if canon in seen_paths:
+            _duplicate(ctx, ref, "the same file was given more than once (also %s)" % seen_paths[canon])
+            continue
+        seen_paths[canon] = ref
+        digest, _key = hash_file(real, ctx.budget.max_file_bytes)
+        if digest is not None and digest in seen_hashes:
+            _duplicate(ctx, ref, "identical content to %s" % seen_hashes[digest])
+            continue
+        if digest is not None:
+            seen_hashes[digest] = ref
         kind = provider
         sniffed = None
         if provider == "auto":

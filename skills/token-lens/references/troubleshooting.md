@@ -7,7 +7,8 @@
 | `refused input ... credential store` (exit 3) | The path is inside a credential location or is a `.env` file. Copy the trace elsewhere only if it is genuinely a trace. |
 | `input is a directory` (exit 2) | Name session files explicitly. |
 | `output exists` (exit 2) | Add `--overwrite` or choose another path. |
-| Status `partial` | See `status.reasons`: corrupted lines, oversized lines (`--max-line-bytes`), skipped inputs or budgets (`--max-events`, `--timeout`). |
+| Status `partial` | See `status.reasons`: corrupted lines, oversized lines (`--max-line-bytes`), skipped inputs, incomplete Codex records or budgets (`--max-events`, `--timeout`). |
+| High memory use on huge traces | Normalized events take about 1.5 KB each; the default `--max-events 1000000` keeps the run near 1.5 GB. Lower it, or split the trace. |
 | Cost `unknown` | The model is not in the price tables. Supply a table with `--pricing`. |
 | `cross_check_gap` warning | Two independent totals disagree by 1% or more; both values are in `accounting.sessions[].cross_checks`. Report both. |
 | `suspected_cumulative_usage` | Output counts only grow; a per-request field may hold running totals. Verify the input before relying on totals. |

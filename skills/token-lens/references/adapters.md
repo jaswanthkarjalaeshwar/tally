@@ -49,8 +49,10 @@ skipped and counted in `coverage.unknown_types`.
   authorizer allows reads of `session_v2`, `session_message` and `session_part` columns on an
   explicit list only; every other table (including `credential`, `account`, `control_account`)
   and every write is denied by SQLite itself.
-- VERIFIED (OpenCode source, `packages/core/src/session/usage.ts`,
-  `packages/schema/src/session-message.ts`, `packages/schema/src/token-usage.ts`): one assistant
+- VERIFIED by reading the OpenCode source (repository anomalyco/opencode, branch `dev`, fetched
+  2026-12-16; the commit was not recorded, so pin a commit when re-checking):
+  `packages/core/src/session/usage.ts` (`tokens()`, `calculateCost()`, `record()`),
+  `packages/schema/src/session-message.ts`, `packages/schema/src/token-usage.ts`: one assistant
   message per model step with `tokens {input, output, reasoning, cache {read, write}}`, `cost`
   (USD), `retry`, `error`, `content[]` tool parts; reasoning additional to output; compaction
   messages carry their own usage; `idle` messages end a turn with an outcome.

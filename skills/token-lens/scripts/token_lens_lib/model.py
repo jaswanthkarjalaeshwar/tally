@@ -94,7 +94,7 @@ class ToolCall:
                  "range_key", "full_read", "input_chars", "result_chars", "result_digest",
                  "result_items", "is_error", "has_result", "result_ts", "result_loc",
                  "result_input_id", "delegate_agent", "prompt_chars", "prompt_digest",
-                 "subagent_type", "text_sample", "error_sample", "targets_written")
+                 "subagent_type", "text_sample", "error_sample", "targets_written", "command_head")
 
     def __init__(self, call_id, name, kind):
         self.call_id = call_id
@@ -121,6 +121,7 @@ class ToolCall:
         self.text_sample = None
         self.error_sample = None
         self.targets_written = None
+        self.command_head = None
 
 
 class Event:
@@ -279,7 +280,7 @@ class InputFile:
 class Budget:
     """Resource budgets. Hitting one makes the report partial, never silent."""
 
-    def __init__(self, max_events=2000000, max_file_bytes=4 * 1024 ** 3,
+    def __init__(self, max_events=1000000, max_file_bytes=4 * 1024 ** 3,
                  max_total_bytes=16 * 1024 ** 3, max_line_bytes=64 * 1024 ** 2,
                  max_files=1000, timeout_s=900.0):
         self.max_events = max_events
@@ -328,6 +329,7 @@ class Coverage:
         self.non_object_records = 0
         self.oversized_lines = 0
         self.duplicate_lines = 0
+        self.duplicate_inputs = 0
         self.entry_types = collections.Counter()
         self.ignored_types = collections.Counter()
         self.unknown_types = collections.Counter()

@@ -22,7 +22,7 @@ Unsupported, Unknown. "Tested" requires an executed runtime test.
 | Claude Code JSONL (CLI 2.1.x) and subagent files | Tested on synthetic fixtures | Built from metadata-only probes of CLI 2.1.335 and 2.1.347 |
 | Codex rollout JSONL with `token_usage_record` | Tested on synthetic fixtures | Format has no official documentation |
 | Codex rollout JSONL with cumulative `token_count` only | Tested on synthetic fixtures | |
-| OpenCode SQLite (`session_v2` schema) | Tested on a database built in the test | Verified against OpenCode source (dev branch, 2026-12-16) |
+| OpenCode SQLite (`session_v2` schema) | Tested on a database built in the test | Token and cost semantics read from OpenCode source (anomalyco/opencode, branch dev, 2026-12-16; commit not recorded, not reproducible offline) |
 | `opencode export` JSON | Partially supported | Undocumented upstream; defensive parser |
 | Pi, T3 Code, other agents | Unsupported | Out of scope |
 

@@ -18,6 +18,11 @@ complete; `--detail` changes Markdown only.
 by_model, by_agent, by_turn, by_session), `tools`, `api`, `durations`, `cache`, `context`,
 `coordination`, `cost` (`recorded` and `estimate`, never mixed), `outcomes`.
 
+`cost.estimate` has `total_usd`, `total_usd_high` (set when the long-context tier of combined
+usage cannot be decided), `complete`, `lower_bound` and `records_with_unknown_counts`.
+`durations.overall` and `per_session` have `wall_clock_s`, `active_s`, `tool_wait_s` and
+`active_including_tool_waits_s`.
+
 ## Status states
 
 - `complete`: everything requested ran within scope.

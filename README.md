@@ -71,24 +71,24 @@ python3 -I skills/token-lens/scripts/token_lens.py analyze events.jsonl --provid
 python3 -I skills/token-lens/scripts/token_lens.py pricing show
 ```
 
-Excerpt from a run on the synthetic fixture `fixtures/claude-code/basic` (deterministic mode):
+Excerpt from a run on the synthetic fixture `fixtures/claude-code/basic` (deterministic mode;
+lines copied verbatim, other lines omitted):
 
 ```
-## Tokens
 | Category | Tokens |
 |---|---:|
 | Input, uncached | 525 |
 | Cache read | 28,800 |
 | Cache write | 14,250 |
 | Output | 880 |
-| Reasoning (included in output) | 20 |
+| Reasoning (included in output) | 20 (10 records unknown) |
 | Total processed | 44,455 |
 
 Usage records counted: 11 (after deduplication).
 API-equivalent estimate: **$0.0652**
-Wall clock 21.0 min, active 4.2 min (gaps over 5.0 min excluded: 2 gaps, 16.8 min).
-- [F-d578cb8a7c96] low duplicate_read: File read 1 more time(s) without an intervening write (confidence high)
-- [F-c7880afea782] low repeated_tool_failure: Identical Bash call failed 2 times (confidence high)
+Wall clock 21.0 min, active 4.2 min (gaps over 5.0 min excluded: 2 gaps, 16.8 min, of which 0.0 s waiting on a pending tool call).
+- [F-d578cb8a7c96] **low** duplicate_read: File read 1 more time(s) without an intervening write (confidence high; evidence E-ea23a8532323, E-e1507353d2b9)
+- [F-c7880afea782] **low** repeated_tool_failure: Identical Bash call failed 2 times (confidence high; evidence E-1f390f8af7aa, E-369c8979bad7)
 ```
 
 ## Permissions

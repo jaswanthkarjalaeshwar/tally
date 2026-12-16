@@ -31,6 +31,10 @@ database (also holds credential and account tables), the user's filesystem, and 
 ## Residual risks
 
 - Metadata and fingerprints can still reveal behaviour (how often a file was read).
-- Secret redaction is pattern-based and can miss unusual formats; content mode should be used
-  only when needed.
+- Secret redaction is pattern-based. It covers known token prefixes (also when glued to other
+  text), key-value assignments whose key ends in a secret word (`DB_PASSWORD=`,
+  `AWS_SECRET_ACCESS_KEY=`, JSON `"password":`), `--password` style flags, mysql `-p`, Basic and
+  Bearer authorization and URLs with credentials. Secrets without a recognizable key or prefix
+  (for example a bare random string passed positionally) are not detected; use content mode only
+  when needed.
 - An agent may still follow instructions it sees in excerpts; SKILL.md tells it not to.

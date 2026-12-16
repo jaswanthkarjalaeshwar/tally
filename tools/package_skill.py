@@ -1,5 +1,8 @@
 """Build a deterministic zip of skills/token-lens and print its sha256.
 
+Entries are stored uncompressed so the archive bytes do not depend on the zlib build of the
+interpreter (deflate output differs between Python builds).
+
 Usage: python tools/package_skill.py [--out dist/token-lens.zip] [--check]
 --check builds twice into a temporary directory and fails if the hashes differ.
 """
@@ -31,10 +34,10 @@ def files(skill_dir):
 
 def build(out_path, skill_dir=SKILL):
     os.makedirs(os.path.dirname(os.path.abspath(out_path)) or ".", exist_ok=True)
-    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_STORED) as zf:
         for rel, full in files(skill_dir):
             info = zipfile.ZipInfo(rel, date_time=FIXED)
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.external_attr = (0o644 & 0xFFFF) << 16
             with open(full, "rb") as fh:
                 data = fh.read().replace(b"\r\n", b"\n") if rel.endswith((".py", ".md", ".json", ".txt")) else fh.read()

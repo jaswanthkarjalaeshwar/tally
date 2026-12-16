@@ -179,13 +179,19 @@ def _rate(prices, dim):
     return None if v is None else float(v)
 
 
-def price_record(entry, table, usage):
-    """Cost of one usage record. Returns (usd or None, components dict, flags set)."""
+def price_record(entry, table, usage, long_context="auto"):
+    """Cost of one usage record. Returns (usd or None, components dict, flags set).
+
+    long_context: "auto" applies the long-context tier when the prompt exceeds the threshold
+    (only valid for a single request), "never" and "force" are used for usage that may combine
+    several requests (cumulative deltas), where the tier cannot be decided.
+    """
     flags = set()
     prices = dict(entry["prices"])
     prompt = usage.prompt_total() or 0
     lc = entry.get("long_context")
-    if isinstance(lc, dict) and prompt > lc["threshold_prompt_tokens"]:
+    if isinstance(lc, dict) and long_context != "never" and (
+            long_context == "force" or prompt > lc["threshold_prompt_tokens"]):
         prices.update(lc["prices"])
         flags.add("long_context")
     mult_in = mult_out = 1.0
@@ -257,6 +263,10 @@ def estimate(sessions, book, warnings):
     recorded_total = 0.0
     recorded_records = 0
     session_dates = []
+    high_extra = 0.0
+    ambiguous = 0
+    unknown_records = 0
+    unknown_lower = False
     for s in sessions:
         for ev in s.events:
             if ev.kind not in ("request", "usage_increment") or ev.usage is None:
@@ -273,7 +283,22 @@ def estimate(sessions, book, warnings):
                 unpriced_models[key] = unpriced_models.get(key, 0) + 1
                 continue
             entry, table = hit
-            usd, comps, flags = price_record(entry, table, ev.usage)
+            u = ev.usage
+            if u.input_uncached is None or u.output_total is None or u.cache_read is None:
+                unknown_records += 1
+                if u.input_uncached is None or u.output_total is None:
+                    unknown_lower = True
+            single = ev.kind == "request" or bool((ev.info or {}).get("single_request"))
+            lc = entry.get("long_context")
+            if not single and isinstance(lc, dict) and (u.prompt_total() or 0) > lc["threshold_prompt_tokens"]:
+                usd, comps, flags = price_record(entry, table, u, long_context="never")
+                usd_long, _c, _f = price_record(entry, table, u, long_context="force")
+                if usd is not None and usd_long is not None:
+                    high_extra += usd_long - usd
+                ambiguous += 1
+                flags.add("long_context_unresolved")
+            else:
+                usd, comps, flags = price_record(entry, table, u)
             for f in flags:
                 flags_count[f] = flags_count.get(f, 0) + 1
             if usd is None:
@@ -307,6 +332,13 @@ def estimate(sessions, book, warnings):
     if uncovered:
         warnings.add("pricing_not_covering_session", "%d priced record(s) predate the price table's verified "
                      "range by more than %d days; prices at that time are not verified" % (uncovered, STALE_DAYS))
+    if ambiguous:
+        warnings.add("long_context_unresolved", "%d usage increment(s) combine several requests and exceed a "
+                     "long-context threshold in total; priced at standard rates, with the long-context price as "
+                     "the upper end of the range (total_usd_high)" % ambiguous)
+    if unknown_records:
+        warnings.add("unknown_token_counts", "%d priced record(s) have unknown input, output or cache-read counts; "
+                     "the estimate covers known counts only" % unknown_records)
     if unpriced_models:
         warnings.add("unknown_price", "no verified price for model(s): %s; their cost stays unknown"
                      % ", ".join(sorted(unpriced_models)))
@@ -322,7 +354,7 @@ def estimate(sessions, book, warnings):
     if any(s.provider == "opencode" for s in sessions):
         assumptions.append("OpenCode reasoning tokens are additional to output and priced at the output rate, "
                            "as OpenCode itself does")
-    complete = unpriced == 0 and priced > 0
+    complete = unpriced == 0 and priced > 0 and unknown_records == 0 and ambiguous == 0
     return {
         "currency": "USD",
         "disclaimer": DISCLAIMER,
@@ -334,8 +366,10 @@ def estimate(sessions, book, warnings):
         },
         "estimate": {
             "total_usd": round(total, 9) if priced else None,
+            "total_usd_high": round(total + high_extra, 9) if priced and ambiguous else None,
             "complete": complete,
-            "lower_bound": lower_bound or not complete,
+            "lower_bound": bool(lower_bound or unpriced or unknown_lower or ambiguous),
+            "records_with_unknown_counts": unknown_records,
             "priced_records": priced,
             "unpriced_records": unpriced,
             "unpriced_models": dict(sorted(unpriced_models.items())),

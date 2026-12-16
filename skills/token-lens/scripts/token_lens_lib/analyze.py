@@ -17,7 +17,7 @@ DEFAULT_IDLE_GAP = 300.0
 
 
 def make_budget(opts):
-    return Budget(max_events=opts.get("max_events") or 2000000,
+    return Budget(max_events=opts.get("max_events") or 1000000,
                   max_file_bytes=opts.get("max_file_bytes") or 4 * 1024 ** 3,
                   max_total_bytes=opts.get("max_total_bytes") or 16 * 1024 ** 3,
                   max_line_bytes=opts.get("max_line_bytes") or 64 * 1024 ** 2,
@@ -107,8 +107,13 @@ def run(opts):
         reasons.append("%d corrupted line(s) skipped" % cov.corrupted_lines)
     if cov.oversized_lines:
         reasons.append("%d line(s) above --max-line-bytes skipped" % cov.oversized_lines)
-    if cov.skipped:
-        reasons.append("%d input(s) skipped" % len(cov.skipped))
+    real_skips = [x for x in cov.skipped if not x.get("duplicate")]
+    if real_skips:
+        reasons.append("%d input(s) skipped" % len(real_skips))
+    for s in sessions:
+        if s.meta.get("records_incomplete"):
+            reasons.append("session %s: per-response usage records cover only part of the usage; totals use "
+                           "cumulative counters" % s.id)
     if cov.unsupported:
         reasons.append("%d input(s) unsupported" % len(cov.unsupported))
     state = "partial" if reasons else "complete"

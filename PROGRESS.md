@@ -17,9 +17,11 @@ path with one test.
   context growth and compaction; delegation overhead; recorded versus estimated cost; tokens per
   completed turn and per verified outcome; findings with evidence; advisory recommendations.
 
-Release status: not release-ready under mission section 21. Missing: independent review (item
-11) and runtime tests inside Claude Code, Codex and OpenCode. Everything else in section 21 is
-met with test evidence below.
+Release status: an independent review was completed on 2026-12-16
+(`docs/review/independent-review-2026-12-16.md`: 0 critical, 1 high, 6 medium, 12 low). The high
+and all medium findings are fixed with regression tests (see below). Remaining before a
+non-experimental release: runtime tests inside Claude Code, Codex and OpenCode, CI on a remote,
+and the deferred low findings.
 
 ## Milestones (commits)
 
@@ -30,21 +32,48 @@ met with test evidence below.
 - `a6f05cf` P0 complete: SKILL.md, references, README, docs, tools, CI workflow, evaluations
 - `7235348` P1: generic adapter, OTel preset, compare, simulate, forecast, discover
 - `1080c42` identifier sanitization at ingestion; Markdown escaping (found by a new test)
-- final docs commit (this update)
+- `52c2d79` progress, changelog, threat model and status notes
+- `43e4454` independent review report
+- review fixes commit (this update)
+
+## Review findings (2026-12-16) and status
+
+| Id | Finding | Status |
+|---|---|---|
+| H1 | Redaction missed assignment-style, flag, Basic and glued secrets | Fixed; `tests/test_review_regressions.py::H1Redaction` |
+| M1 | Missing Codex cumulative fields reported as 0 | Fixed (unknown stays null) |
+| M2 | Long-context tier applied to combined Codex increments | Fixed (standard price plus `total_usd_high`, warning) |
+| M3 | Partial `token_usage_record` coverage understated totals | Fixed (cumulative fallback, partial status, warning) |
+| M4 | Unknown counts priced as zero while "complete" | Fixed (incomplete, lower bound, Markdown note) |
+| M5 | Same trace twice doubled tool statistics | Fixed (path and content dedupe; tool calls once per id) |
+| M6 | Missing tests | Fixed (17 regression tests incl. resumed, interrupted, junction escape) |
+| L1 | Single-field dip treated as reset | Fixed |
+| L2 | Lines with and without requestId counted twice | Fixed (key on message.id) |
+| L3 | `rg`/`grep` exit 1 counted as error | Fixed |
+| L4 | Resumed copies duplicate tool calls and timeline | Partly fixed: tool calls deduped by id. Deferred: prompt and timeline events of resumed copies that carry new uuids can still repeat; the resumed-file format is not covered by docs/research/trace-formats.md |
+| L5 | Codex discover lists other projects without `--match-cwd` | Deferred by decision (ADR 0005 keeps discover metadata-only by default; the report says so) |
+| L6 | compare/forecast opened refused paths | Fixed |
+| L7 | Named symlinked inputs are followed | Documented (explicitly named input is user intent; credential check on given and resolved path). Refusing links deferred |
+| L8 | Authorizer does not see `JOIN ... USING` columns | Documented (guards the fixed queries; not a general sandbox) |
+| L9 | Package hash differed between Python builds | Fixed (stored entries; same hash on 3.13 and 3.14) |
+| L10 | Tool waits excluded from active time without a separate figure | Fixed (`tool_wait_s`) |
+| L11 | Memory about 1.5 KB per event | Partly fixed: default `--max-events` 1,000,000 and documented; a lower-memory event store is deferred |
+| L12 | README excerpt edited; threat model understated; OpenCode source reference imprecise | Fixed README and threat model; OpenCode reference now names files and branch, but the commit was not recorded (network research paused), so re-verification against a pinned commit is deferred |
 
 ## Executed tests
 
 - Command (repository root): `python -m unittest discover -s tests -t .`
-- 2026-12-16, Windows 11, Python 3.14.4: 75 tests, OK, 1 skipped.
-- 2026-12-16, Windows 11, Python 3.13.14 (`py -3.13 -m unittest discover -s tests -t .`): 75
-  tests, OK, 1 skipped.
-- Skipped test: symlink escape of a subagent file (needs symlink privilege on Windows; runs on
-  POSIX).
+- 2026-12-16 (after review fixes), Windows 11, Python 3.14.4: 92 tests, OK, 1 skipped.
+- 2026-12-16 (after review fixes), Windows 11, Python 3.13.14
+  (`py -3.13 -m unittest discover -s tests -t .`): 92 tests, OK, 1 skipped.
+- Skipped test: POSIX symlink escape of a subagent file (needs symlink privilege on Windows). The
+  equivalent junction-escape test runs on Windows and passes.
 - Mutation evaluation (inside the suite and `python evals/mutation/run_mutations.py`): 7 of 7
   detected (duplicate line, duplicate record with new uuid, duplicate Codex record, incremental
   field made cumulative, changed price, removed error flags, removed intervening write).
 - Tools: `validate_skill.py` valid; `security_lint.py`, `check_stdlib_only.py`,
-  `scan_secrets.py` clean; `package_skill.py --check` reproducible on 3.14 and 3.13.
+  `scan_secrets.py` clean; `package_skill.py --check` reproducible, and the same hash
+  (`1a44ffc8...`) on 3.14 and 3.13.
 - Large trace: 200,000 lines analyzed inside the suite (bound asserted: 180 s; observed a few
   seconds).
 
@@ -53,12 +82,10 @@ met with test evidence below.
 - CI (no remote): Linux, macOS, Python 3.10 to 3.12.
 - Activation, workflow, adversarial agent-level, baseline and cross-model evaluations
   (`evals/`); no improvement claims are made.
-- Independent review by a separate reviewer.
 
 ## Pending (prioritized)
 
-1. Independent review (correctness, security, portability, documentation) of the actual code
-   and tests; fix findings.
+1. Deferred review items L4, L5, L7, L11 and the pinned OpenCode source check (L12).
 2. Headless runtime tests of the skill in Claude Code, Codex and OpenCode; update
    COMPATIBILITY.md with versions, model and date.
 3. Confirm unverified semantics (Codex `cache_write_input_tokens`, Codex thread ids, Claude Code
@@ -89,6 +116,7 @@ the opt-in Codex `--match-cwd` read.
 - Fixed (1080c42): trace-derived identifiers could carry secret-like strings or markup into JSON
   and Markdown reports. Now sanitized and redacted at ingestion; Markdown free text escaped;
   regression test `tests/test_security.py::HostileNames`.
+- Fixed (review H1): redaction gaps for assignment-style, flag, Basic-auth and glued secrets.
 - Open: none known. Residual risks: `docs/security/threat-model.md`.
 
 ## Blockers
@@ -104,6 +132,5 @@ None.
 
 ## Next recommended action
 
-Run an independent review against the actual artifacts (start with `analysis.py`,
-`findings.py`, `adapters/codex.py` and `adapters/opencode.py`), then the agent-host runtime
-tests.
+Run the agent-host runtime tests (Claude Code, Codex, OpenCode) and record them in
+COMPATIBILITY.md; then address the deferred low findings.

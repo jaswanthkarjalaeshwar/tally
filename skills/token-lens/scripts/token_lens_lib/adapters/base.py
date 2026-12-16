@@ -24,6 +24,7 @@ class ParseContext:
         self.sessions = {}
         self.inputs = []
         self.usage_index = {}
+        self._tool_calls = set()
         self._seq = 0
         self.content_samples = 0
 
@@ -31,6 +32,14 @@ class ParseContext:
         inp = InputFile("in-%d" % (len(self.inputs) + 1), kind, path, ref, provenance, role)
         self.inputs.append(inp)
         return inp
+
+    def claim_tool_call(self, provider, call_id):
+        """True the first time a tool call id is seen in this run; copies in other inputs are skipped."""
+        key = (provider, call_id)
+        if key in self._tool_calls:
+            return False
+        self._tool_calls.add(key)
+        return True
 
     def next_seq(self):
         self._seq += 1

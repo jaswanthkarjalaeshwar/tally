@@ -42,7 +42,8 @@ def _analysis_opts(p, multi=True):
     p.add_argument("--mapping", metavar="FILE", help="field mapping for generic JSON/JSONL input")
     p.add_argument("--preset", choices=("otel-genai",), help="built-in generic mapping (experimental)")
     b = p.add_argument_group("budgets")
-    b.add_argument("--max-events", type=int, default=2000000)
+    b.add_argument("--max-events", type=int, default=1000000,
+                   help="records to read before stopping with a partial report (memory is about 1.5 KB per event)")
     b.add_argument("--max-file-bytes", type=int, default=4 * 1024 ** 3)
     b.add_argument("--max-total-bytes", type=int, default=16 * 1024 ** 3)
     b.add_argument("--max-line-bytes", type=int, default=64 * 1024 ** 2)

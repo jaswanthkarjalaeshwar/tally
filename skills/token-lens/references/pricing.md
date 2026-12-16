@@ -39,8 +39,12 @@ No prefix guessing: an unlisted model stays unpriced.
   model. Without fast prices the record is priced at standard rates and the estimate is marked a
   lower bound.
 - `inference_geo` multipliers (Anthropic `us`: 1.1x on Claude 4.6 and later).
-- Long context: when the request's prompt total exceeds `threshold_prompt_tokens`, the long
-  prices apply to the whole request (Claude Haiku 5.5 above 100,000; OpenAI above 272,000).
+- Long context: when a single request's prompt total exceeds `threshold_prompt_tokens`, the long
+  prices apply to the whole request (Claude Haiku 5.5 above 100,000; OpenAI above 272,000). Usage
+  that may combine several requests (Codex cumulative increments) is priced at standard rates and
+  the long-context price is reported as `total_usd_high`.
+- Records with unknown input, output or cache-read counts make the estimate incomplete
+  (`records_with_unknown_counts`); unknown input or output also makes it a lower bound.
 - Cache writes without a TTL breakdown use `default_cache_write` (assumption, listed).
 - Codex traces do not record the OpenAI service tier; Standard rates are used.
 

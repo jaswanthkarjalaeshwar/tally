@@ -19,24 +19,31 @@ _HIDDEN_RE = re.compile(
 # C0 controls except tab and newline, DEL and C1 controls.
 _CONTROL_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
-_SECRET_PATTERNS = [
-    ("pem-private-key", re.compile(
-        r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)")),
-    ("anthropic-key", re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}")),
-    ("openai-key", re.compile(r"sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{16,}")),
-    ("aws-access-key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
-    ("github-token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b")),
-    ("github-pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
-    ("slack-token", re.compile(r"\bxox[abposr]-[A-Za-z0-9\-]{10,}\b")),
-    ("stripe-key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{10,}\b")),
-    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}\b")),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b")),
-    ("bearer-token", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9_\-\.=+/]{12,}")),
-    ("url-credentials", re.compile(r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@")),
-    ("secret-assignment", re.compile(
-        r"(?i)\b(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|"
-        r"client[_-]?secret|auth)\b\s*[:=]\s*['\"]?[^\s'\"]{6,}")),
-]
+# Secret patterns. Distinctive prefixes are not anchored, so tokens glued to preceding text
+# (for example "subghp_..." after a hidden character is stripped) still match. Patterns with a
+# "keep" group preserve the key or flag and replace only the value.
+_KEY_WORDS = (r"password|passwd|pwd|secret|api[_\-]?key|access[_\-]?key|private[_\-]?key|"
+              r"client[_\-]?secret|credentials?|auth")
+_SECRET_PATTERNS = [(kind, re.compile(rx)) for kind, rx in (
+    ("pem-private-key", r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)"),
+    ("anthropic-key", r"sk-ant-[A-Za-z0-9_\-]{8,}"),
+    ("openai-key", r"(?<![A-Za-z0-9])sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{16,}"),
+    ("aws-access-key", r"(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])"),
+    ("github-token", r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}"),
+    ("github-pat", r"github_pat_[A-Za-z0-9_]{20,}"),
+    ("slack-token", r"xox[abposr]-[A-Za-z0-9\-]{10,}"),
+    ("stripe-key", r"(?:sk|rk)_live_[A-Za-z0-9]{10,}"),
+    ("google-api-key", r"AIza[0-9A-Za-z_\-]{30,}"),
+    ("jwt", r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
+    ("bearer-token", r"(?i)(?P<keep>\bbearer\s+)[A-Za-z0-9_\-\.=+/]{12,}"),
+    ("basic-auth", r"(?i)(?P<keep>\bbasic\s+)[A-Za-z0-9+/]{8,}={0,2}"),
+    ("url-credentials", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@"),
+    ("password-flag", r"(?i)(?P<keep>(?<![A-Za-z0-9])--?(?:password|passwd|pass|pwd|token|secret|api-?key|access-?key)(?:\s+|=))['\"]?[^\s'\"]{4,}"),
+    ("mysql-password", r"(?P<keep>\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump)\b[^\n]{0,200}?\s-p)[^\s'\"]{4,}"),
+    ("secret-assignment", r"(?i)(?P<keep>(?<![A-Za-z0-9])[A-Za-z0-9_.\-]*?(?:" + _KEY_WORDS + r")[A-Za-z0-9_\-]*['\"]?\s*[:=]\s*)['\"]?[^\s'\",;]{6,}"),
+    ("token-assignment", r"(?i)(?P<keep>(?<![A-Za-z0-9])[A-Za-z0-9_.\-]*?tokens?[A-Za-z0-9_\-]*['\"]?\s*[:=]\s*)['\"]?(?=[^\s'\",;]*[A-Za-z])[^\s'\",;]{6,}"),
+)]
+
 
 # Heuristic instruction-like patterns (several languages). Labels only.
 _INSTRUCTION_PATTERNS = [
@@ -75,7 +82,11 @@ def redact(text):
     count = 0
     kinds = []
     for kind, pattern in _SECRET_PATTERNS:
-        new, n = pattern.subn("[REDACTED:%s]" % kind, text)
+        marker = "[REDACTED:%s]" % kind
+        if "keep" in pattern.groupindex:
+            new, n = pattern.subn(lambda m, marker=marker: m.group("keep") + marker, text)
+        else:
+            new, n = pattern.subn(marker, text)
         if n:
             count += n
             kinds.append(kind)

@@ -88,7 +88,17 @@ def _tool_kind(name):
     return "other"
 
 
-def _error_from_output(output):
+# Commands whose exit status 1 means "no match" or "different", not failure.
+NO_MATCH_OK = {"rg", "grep", "egrep", "fgrep", "zgrep", "diff", "cmp", "test", "["}
+
+
+def _exit_is_error(code, command_head=None):
+    if command_head in NO_MATCH_OK:
+        return code >= 2 or code < 0
+    return code != 0
+
+
+def _error_from_output(output, command_head=None):
     """Best-effort error flag from a tool output (True, False or None for unknown)."""
     if isinstance(output, dict):
         if output.get("success") is False:
@@ -107,11 +117,28 @@ def _error_from_output(output):
         if isinstance(obj, dict):
             meta = obj.get("metadata")
             if isinstance(meta, dict) and isinstance(meta.get("exit_code"), int):
-                return meta["exit_code"] != 0
+                return _exit_is_error(meta["exit_code"], command_head)
     m = _EXIT_RE.search(head)
     if m:
-        return int(m.group(1)) != 0
+        return _exit_is_error(int(m.group(1)), command_head)
     return None
+
+
+def _command_head(command):
+    """First program name of a shell command (unwrapping bash -lc / pwsh -Command)."""
+    if isinstance(command, list):
+        argv = [a for a in command if isinstance(a, str)]
+        if len(argv) >= 3 and argv[0].lower() in ("bash", "sh", "zsh", "pwsh", "powershell") and \
+                argv[1] in ("-lc", "-c", "-Command"):
+            command = argv[2]
+        elif argv:
+            return os.path.basename(argv[0]).lower()
+        else:
+            return None
+    if not isinstance(command, str):
+        return None
+    parts = command.strip().split(None, 1)
+    return os.path.basename(parts[0]).lower() if parts else None
 
 
 class _State:
@@ -128,6 +155,9 @@ class _State:
         self.repeats = 0
         self.last_sum = [0, 0, 0, 0, 0]
         self.thread_max = {}
+        self.present_prev = None
+        self.dips = 0
+        self.rec_seen_sum = [0, 0, 0, 0, 0]
         self.seg_sum = [0, 0, 0, 0, 0]
         self.rec_sum = [0, 0, 0, 0, 0]
         self.max_ts = None
@@ -237,6 +267,7 @@ def _response_item(ctx, s, st, p, lineno, ts):
         set_input(ctx, tc, args)
         if tc.kind == "shell":
             command = args.get("command", args.get("cmd")) if isinstance(args, dict) else args
+            tc.command_head = _command_head(command)
             read = parse_shell_read(command)
             if read:
                 tc.kind = "read"
@@ -255,6 +286,9 @@ def _response_item(ctx, s, st, p, lineno, ts):
         elif tc.kind == "read" and isinstance(args, dict):
             set_target(ctx, tc, args.get("path"))
             tc.full_read = True
+        if call_id and not ctx.claim_tool_call(PROVIDER, call_id):
+            s.counters["duplicate_tool_calls_across_inputs"] += 1
+            return
         ev = Event("tool_call", inp.id, lineno, ts, "main", st.turn)
         ev.tool = tc
         stamp(ctx, ev, ts, st.last_ts)
@@ -269,7 +303,7 @@ def _response_item(ctx, s, st, p, lineno, ts):
         if tc is None:
             s.counters["orphan_tool_results"] += 1
         else:
-            apply_result(ctx, tc, text, items, _error_from_output(output), ts, inp.id, lineno)
+            apply_result(ctx, tc, text, items, _error_from_output(output, tc.command_head), ts, inp.id, lineno)
         if ctx.content_analysis:
             ctx.observe_text(text, "%s:L%d" % (inp.id, lineno), "tool result")
     elif pt == "message":
@@ -319,7 +353,7 @@ def _event_msg(ctx, s, st, p, lineno, ts, obj):
         tc = s.tool_index.get(call_id) if call_id else None
         code = p.get("exit_code")
         if tc is not None and isinstance(code, int) and not isinstance(code, bool):
-            tc.is_error = code != 0
+            tc.is_error = _exit_is_error(code, tc.command_head)
     elif pt in ("error", "stream_error"):
         ev = Event("api_error", inp.id, lineno, ts, "main", st.turn)
         ev.info = {"status": None, "error_type": pt, "rate_limit_status": None, "rate_limit_type": None}
@@ -359,28 +393,45 @@ def _token_count(ctx, s, st, p, lineno, ts, obj):
     tot = info.get("total_token_usage")
     if not isinstance(tot, dict):
         return
+    present = tuple(as_count(tot.get(k)) is not None for k in KEYS)
     vals = tuple(as_count(tot.get(k)) or 0 for k in KEYS)
-    if st.cum_prev is not None and vals == st.cum_prev:
+    if st.cum_prev is not None and vals == st.cum_prev and present == st.present_prev:
         st.repeats += 1
         return
-    if st.cum_prev is None or any(vals[i] < st.cum_prev[i] for i in range(len(KEYS))):
+    # A reset (resume or fork) is decided on input and on input plus output only; a dip in one
+    # other field is clamped to zero and warned about instead of restarting the segment.
+    if st.cum_prev is None or vals[0] < st.cum_prev[0] or vals[0] + vals[3] < st.cum_prev[0] + st.cum_prev[3]:
         st.segments += 1
         if st.cum_prev is not None:
             for i in range(len(KEYS)):
                 st.seg_sum[i] += st.cum_prev[i]
-        delta = vals
+        delta = list(vals)
+        known = list(present)
     else:
-        delta = tuple(vals[i] - st.cum_prev[i] for i in range(len(KEYS)))
+        delta, known = [], []
+        dipped = False
+        for i in range(len(KEYS)):
+            d = vals[i] - st.cum_prev[i]
+            if d < 0:
+                dipped = True
+                d = 0
+            delta.append(d)
+            known.append(present[i] and st.present_prev[i])
+        if dipped:
+            st.dips += 1
     st.cum_prev = vals
+    st.present_prev = present
     last = info.get("last_token_usage")
+    single = False
     if isinstance(last, dict):
         for i, k in enumerate(KEYS):
             st.last_sum[i] += as_count(last.get(k)) or 0
-    has_cw = "cache_write_input_tokens" in tot
-    u = usage_from_counts(delta[0], delta[1], delta[2] if has_cw else None, delta[3], delta[4], None, s)
+        single = as_count(last.get("input_tokens")) == delta[0] and as_count(last.get("output_tokens")) == delta[3]
+    u = usage_from_counts(*[delta[i] if known[i] else None for i in range(len(KEYS))], None, s)
     ev = Event("usage_increment", st.inp.id, lineno, ts, "main", st.turn)
     ev.model = st.model
     ev.usage = u
+    ev.info = {"single_request": bool(single)}
     ev.method = "cumulative_delta"
     ev.dedupe_key = ("cx-cum", obj.get("timestamp") if isinstance(obj.get("timestamp"), str) else lineno, vals)
     stamp(ctx, ev, ts, st.last_ts)
@@ -393,6 +444,8 @@ def _record(ctx, s, st, p, lineno, ts):
     if u is None:
         s.counters["records_without_usage"] += 1
         return
+    for i in range(len(KEYS)):
+        st.rec_seen_sum[i] += vals[i]
     rid = p.get("response_id") if isinstance(p.get("response_id"), str) else None
     tid = clean(p.get("turn_id"), 80) or st.turn
     thread = clean(p.get("thread_id"), 60)
@@ -442,7 +495,33 @@ def _finish(ctx, s, st):
         cum_final = [st.seg_sum[i] + st.cum_prev[i] for i in range(len(KEYS))]
     s.meta["cumulative_segments"] = st.segments
     s.meta["repeated_cumulative_events"] = st.repeats
-    if st.records:
+    if st.dips:
+        ctx.warnings.add("cumulative_field_dip", "%s: %d cumulative token_count event(s) decreased in one field "
+                         "while input grew; the dip was clamped to zero, not treated as a reset" % (st.inp.ref, st.dips))
+    records_incomplete = False
+    if st.records and cum_final is not None:
+        for i in (0, 3):
+            gap = cum_final[i] - st.rec_seen_sum[i]
+            if gap > max(1, 0.01 * cum_final[i]):
+                records_incomplete = True
+    if st.records and records_incomplete and st.pending:
+        dropped = [ev for ev in s.events if ev.kind == "request" and ev.method == "response_record"
+                   and ev.input_id == st.inp.id]
+        drop_ids = {id(ev) for ev in dropped}
+        s.events = [ev for ev in s.events if id(ev) not in drop_ids]
+        for ev in dropped:
+            s.usage_index.pop(ev.dedupe_key, None)
+        s.dedupe["unique_records"] -= len(dropped)
+        s.method = "cumulative_total_token_usage"
+        s.meta["records_incomplete"] = True
+        for ev in st.pending:
+            s.add_usage(ev, policy="min")
+        for i, field in ((0, "input_tokens"), (3, "output_tokens")):
+            s.cross_checks.append(_check("records_vs_cumulative_total_token_usage", field, st.rec_seen_sum[i], cum_final[i]))
+        ctx.warnings.add("records_incomplete", "%s: token_usage_record lines cover only part of the cumulative usage "
+                         "(input %d of %d); totals use the cumulative counters and per-response detail is partial"
+                         % (st.inp.ref, st.rec_seen_sum[0], cum_final[0]))
+    elif st.records:
         s.method = "token_usage_record"
         rec_input, rec_output = st.rec_sum[0], st.rec_sum[3]
         if st.thread_max:

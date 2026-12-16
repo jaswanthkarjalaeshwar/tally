@@ -25,6 +25,15 @@ def _n(v):
     return str(v)
 
 
+def _tok(t, field):
+    """Token total with a note when some records did not report the field."""
+    v = t.get(field)
+    n = (t.get("unknown_fields") or {}).get(field, 0)
+    if v is not None and n:
+        return "%s (%d record%s unknown)" % (_n(v), n, "" if n == 1 else "s")
+    return _n(v)
+
+
 def _usd(v):
     return "unknown" if v is None else "${:,.4f}".format(v)
 
@@ -103,13 +112,13 @@ def render_analyze(rep, detail="summary"):
                     _secs(sc.get("idle_gap_s"))))
     t = rep["usage"]["totals"]
     lines += ["", "## Tokens", "", "| Category | Tokens |", "|---|---:|"]
-    lines.append("| Input, uncached | %s |" % _n(t["input_uncached"]))
-    lines.append("| Cache read | %s |" % _n(t["cache_read"]))
-    lines.append("| Cache write | %s |" % _n(t["cache_write"]))
-    lines.append("| Output | %s |" % _n(t["output_total"]))
+    lines.append("| Input, uncached | %s |" % _tok(t, "input_uncached"))
+    lines.append("| Cache read | %s |" % _tok(t, "cache_read"))
+    lines.append("| Cache write | %s |" % _tok(t, "cache_write"))
+    lines.append("| Output | %s |" % _tok(t, "output_total"))
     rel = {"subset_of_output": "included in output", "separate": "additional to output",
            "mixed": "relation differs by provider", "unknown": "relation unknown"}.get(t["reasoning_relation"], "")
-    lines.append("| Reasoning (%s) | %s |" % (rel, _n(t["reasoning"])))
+    lines.append("| Reasoning (%s) | %s |" % (rel, _tok(t, "reasoning")))
     lines.append("| Total processed | %s |" % _n(t["processed_total"]))
     lines.append("")
     lines.append("Usage records counted: %s (after deduplication)." % _n(t["records"]))
@@ -121,7 +130,14 @@ def render_analyze(rep, detail="summary"):
     est = cost.get("estimate") or {}
     lines += ["", "## Cost", ""]
     if est:
-        flag = "" if est.get("complete") else " (incomplete: some models unpriced)"
+        why = []
+        if est.get("unpriced_models"):
+            why.append("some models unpriced")
+        if est.get("records_with_unknown_counts"):
+            why.append("%d record(s) with unknown token counts" % est["records_with_unknown_counts"])
+        if est.get("total_usd_high") is not None:
+            why.append("up to %s if combined usage crossed a long-context threshold" % _usd(est["total_usd_high"]))
+        flag = "" if est.get("complete") else " (incomplete: %s)" % ("; ".join(why) or "see warnings")
         lines.append("API-equivalent estimate: **%s**%s" % (_usd(est.get("total_usd")), flag))
         for row in est.get("by_model", [])[:8]:
             lines.append("- %s: %s over %s records" % (_code(row["model"]), _usd(row["usd"]), _n(row["records"])))
@@ -136,10 +152,11 @@ def render_analyze(rep, detail="summary"):
     lines.append("_%s_" % cost.get("disclaimer", ""))
     d = rep["durations"]
     lines += ["", "## Time", ""]
-    lines.append("Wall clock %s, active %s (gaps over %s excluded: %s gaps, %s)."
+    lines.append("Wall clock %s, active %s (gaps over %s excluded: %s gaps, %s, of which %s waiting on a "
+                 "pending tool call)."
                  % (_secs(d["overall"].get("wall_clock_s")), _secs(d["overall"].get("active_s")),
                     _secs(d["idle_gap_threshold_s"]), _n(d["overall"].get("idle_gaps_excluded")),
-                    _secs(d["overall"].get("idle_gap_s_excluded"))))
+                    _secs(d["overall"].get("idle_gap_s_excluded")), _secs(d["overall"].get("tool_wait_s"))))
     lines.append("Agent active time summed across agents: %s (agents can overlap, so this is not wall clock)."
                  % _secs(d["agent_active_time_sum_s"]))
     for ps in d["per_session"]:

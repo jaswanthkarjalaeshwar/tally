@@ -85,7 +85,9 @@ def _analyze_one(args, item):
     path, session = item, None
     if "#" in item and not os.path.exists(item):
         path, _, session = item.rpartition("#")
-    if os.path.exists(path) and not os.path.isdir(path) and _is_json_doc(path):
+    # Boundary checks first: a refused path is never opened, not even to sniff it.
+    check_input_file(path, 64 * 1024 ** 3)
+    if not os.path.isdir(path) and _is_json_doc(path):
         rep = _load_report(path)
         if rep is not None:
             return rep, os.path.basename(path), "report (untrusted, validated)"

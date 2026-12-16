@@ -26,9 +26,12 @@ known values, and `unknown_fields` counts the records that lacked each field.
 ## Claude Code
 
 - One API response is written as several assistant lines (one per content block) that repeat the
-  same `message.usage`. Usage is counted once per `(message.id, requestId)`.
-- Fallbacks: `message.id` alone, then `requestId` alone, then the line `uuid` (with a
+  same `message.usage`. Usage is counted once per `message.id` (the response id); lines of one
+  response that differ only in whether they carry `requestId` are still merged.
+- Fallbacks: `requestId` when `message.id` is missing, then the line `uuid` (with a
   `dedupe_fallback` warning, because a uuid cannot merge the lines of one response).
+- Tool calls are counted once per tool-use id across all inputs, so resumed copies of a session do
+  not double tool statistics.
 - When duplicate lines disagree, the record with the larger token magnitude is kept (streamed
   partial lines) and a `conflicting_duplicate_usage` warning is raised.
 - A line whose `uuid` was already seen (in any input) is skipped as a duplicate event line; this
@@ -49,9 +52,15 @@ known values, and `unknown_fields` counts the records that lacked each field.
 - Preferred: `token_usage_record` lines, summed once per unique `response_id`. Duplicate records
   are ignored and reported (`duplicate_usage_record`). Cross-checks: maximum
   `thread_token_usage` per thread, and the final cumulative `token_count` total.
+- If the cumulative total exceeds the records by more than 1% (records cover only part of the
+  session), totals come from the cumulative counters, the records become a cross-check, a
+  `records_incomplete` warning is raised and the report is partial.
 - Otherwise: `event_msg.token_count.info.total_token_usage` is cumulative. Consecutive identical
-  totals are repeats and are skipped. A decrease in any component starts a new segment (resume or
-  fork). Usage is the sum of positive deltas, which equals the sum of segment finals. Delta
+  totals are repeats and are skipped. A decrease of input, or of input plus output, starts a new
+  segment (resume or fork); a dip in any other single field is clamped to zero and raises
+  `cumulative_field_dip`. Usage is the sum of the deltas. A field missing from either event of a
+  delta stays unknown (`null`), never zero. A delta equal to that event's `last_token_usage` is
+  marked as a single request. Delta
   records are deduplicated by (timestamp, cumulative values) so a replayed history in another
   input is counted once; for these records the smaller delta wins.
 - `last_token_usage` is never summed for totals (it repeats with the cumulative total and does not
@@ -63,7 +72,10 @@ known values, and `unknown_fields` counts the records that lacked each field.
 - `reasoning_output_tokens` is a subset of `output_tokens`.
 - `total_tokens` is the context-window count in codex-rs and is never used for billing.
 - Usage increments from cumulative counters are not requests; per-request context sizes are not
-  available in that mode, and long-context price thresholds are applied per increment.
+  available in that mode. Long-context price tiers are applied only to single requests; an
+  increment that combines several requests and exceeds a threshold in total is priced at standard
+  rates, with the long-context price reported as `total_usd_high` and a `long_context_unresolved`
+  warning.
 - Known limit: if a resumed rollout continues a cumulative counter from another file without
   replaying that file's lines, analyzing both files counts the earlier usage twice. Analyze such
   files separately, or compare with the `records_vs_cumulative_total_token_usage` cross-check.
@@ -94,7 +106,9 @@ cached input as a subset of input or separate, and the reasoning relation. See
 - Wall clock: first to last timestamp on the merged timeline of all agents.
 - Active time: sum of gaps between consecutive timestamps that are at most `--idle-gap` seconds
   (default 300). Longer gaps are listed and classified as `tool_call_pending` when a tool call
-  was outstanding, otherwise `between_events`.
+  was outstanding, otherwise `between_events`. Long gaps with a pending tool call (for example a
+  long test run) are reported as `tool_wait_s`, and `active_including_tool_waits_s` adds them
+  back.
 - Agent active time summed across agents is labelled agent-time, not wall clock.
 - Critical path: children of the same parent whose spans overlap form a parallel group; the child
   that ends last is critical and the others have slack. `overlap_saved_s` is the difference
@@ -108,7 +122,13 @@ cached input as a subset of input or separate, and the reasoning relation. See
   Codex) and writes or re-sends at least 1,024 tokens while reading less than half of the
   previous prompt from cache.
 
+## Inputs
+
+The same file given twice, or two files with identical content, are read once; the duplicate is
+listed in `coverage.skipped` with `duplicate: true` and a `duplicate_input` warning.
+
 ## Status
 
-Corrupted lines, oversized lines, skipped or unsupported inputs and budget limits make the report
-`partial`. Unknown entry types are inherent coverage notes, not failures.
+Corrupted lines, oversized lines, skipped or unsupported inputs, budget limits and incomplete
+Codex records make the report `partial`. Unknown entry types and duplicate inputs are coverage
+notes, not failures.
