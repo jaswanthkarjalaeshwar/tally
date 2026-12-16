@@ -6,7 +6,7 @@ import sys
 import traceback
 
 from . import __version__
-from .errors import EXIT_BLOCKED, EXIT_FAILED, EXIT_GATE, EXIT_OK, EXIT_USAGE, TokenLensError
+from .errors import EXIT_BLOCKED, EXIT_FAILED, EXIT_GATE, EXIT_OK, EXIT_USAGE, TokenLensError, UsageError
 from .output import to_json, write_atomic
 from .render import render_analyze, render_generic
 from .report import capabilities, envelope
@@ -120,9 +120,9 @@ def _validate_numbers(opts):
     for key in ("max_events", "max_file_bytes", "max_total_bytes", "max_line_bytes", "max_files"):
         v = opts.get(key)
         if v is not None and v <= 0:
-            raise TokenLensError("--%s must be positive" % key.replace("_", "-"), code="usage_error")
+            raise UsageError("--%s must be positive" % key.replace("_", "-"))
     if opts.get("idle_gap") is not None and opts["idle_gap"] <= 0:
-        raise TokenLensError("--idle-gap must be positive", code="usage_error")
+        raise UsageError("--idle-gap must be positive")
 
 
 def simple_report(command, deterministic, state="complete", reasons=None):
