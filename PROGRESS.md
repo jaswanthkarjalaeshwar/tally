@@ -36,6 +36,7 @@ and the deferred low findings.
 - `43e4454` independent review report
 - `604bb8d` review fixes (H1, M1 to M6, L1 to L3, L6, L9, L10) with regression tests
 - `52bfa8c` re-verification fixes (R-H1, R-L1)
+- `6ee596d` final-check fix (R2-M1)
 
 ## Review findings (2026-12-16) and status
 
