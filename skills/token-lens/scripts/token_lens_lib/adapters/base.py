@@ -5,7 +5,7 @@ import shlex
 
 from ..fingerprint import internal, normalize_path
 from ..model import InputFile, Session, ToolCall
-from ..sanitize import detect_instructions, safe_label
+from ..sanitize import detect_instructions, identifier, redact_structure, redact_text
 from ..util import canonical_json, json_text_len, stable_id
 
 # Tool kinds: read, search, write, shell, shell_io, web, delegate, coordinate, meta, mcp, other.
@@ -121,7 +121,7 @@ def apply_result(ctx, tc, text, items, is_error, ts, input_id, loc):
     tc.result_input_id = input_id
     tc.result_loc = loc
     if ctx.content_analysis and is_error:
-        tc.error_sample = text[:4096]
+        tc.error_sample = redact_text(text[:16384])[:4096]
 
 
 def set_target(ctx, tc, path):
@@ -143,7 +143,12 @@ def set_input(ctx, tc, input_obj):
         except (TypeError, ValueError):
             tc.input_digest = internal("tool-input:" + tc.name, repr(input_obj))
     if ctx.content_analysis:
-        sample = input_obj if isinstance(input_obj, str) else canonical_json(input_obj)
+        # Redact by key name and value shape before serializing, so nested secrets never reach an
+        # excerpt in escaped JSON form.
+        if isinstance(input_obj, str):
+            sample = redact_text(input_obj[:65536])
+        else:
+            sample = canonical_json(redact_structure(input_obj))
         tc.text_sample = sample[:4096]
 
 
@@ -152,7 +157,7 @@ def set_delegation(ctx, tc, prompt, subagent_type=None):
         tc.prompt_chars = len(prompt)
         tc.prompt_digest = internal("delegation-prompt", prompt.strip())
         if ctx.content_analysis:
-            tc.text_sample = prompt[:4096]
+            tc.text_sample = redact_text(prompt[:65536])[:4096]
     if isinstance(subagent_type, str):
         tc.subagent_type = clean(subagent_type, 80)
 
@@ -161,12 +166,12 @@ def clean(value, limit=120):
     """Identifier-like strings from traces (model, session, agent ids): sanitized and redacted."""
     if not isinstance(value, str) or not value:
         return None
-    return safe_label(value, limit) or None
+    return identifier(value, limit) or None
 
 
 def new_tool(name, call_id, kind):
     """Tool names come from untrusted traces: strip hidden characters, redact, cap length."""
-    name = safe_label(name, 120) if isinstance(name, str) and name else "unknown"
+    name = identifier(name, 120) if isinstance(name, str) and name else "unknown"
     call_id = call_id[:200] if isinstance(call_id, str) and call_id else None
     return ToolCall(call_id, name or "unknown", kind)
 

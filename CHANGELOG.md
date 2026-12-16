@@ -42,6 +42,12 @@ Semantic Versioning.
   reported as `tool_wait_s` (L10). Default `--max-events` lowered to 1,000,000 (L11).
 - Regression tests for every item, including resumed and interrupted sessions and a junction
   escape test that runs on Windows (M6).
+- Re-verification (R-H1): tool inputs, delegation prompts and error samples are redacted by key
+  name before serialization; value patterns now cover escaped JSON, `=>`, XML elements, Azure
+  `AccountKey=`/`SharedAccessKey=`, connection-string `Password=`, `curl -u`/`--user`,
+  `sshpass -p`, `--client-secret VALUE`, quoted passphrases and glued `sk-proj-` keys; secret-like
+  identifiers are printed as a short hash. Fewer false positives ("basic operations",
+  "author=", numeric token counts) (R-L1).
 
 ### Security
 - Identifiers read from traces (model, session, agent and tool names, entry types) are sanitized

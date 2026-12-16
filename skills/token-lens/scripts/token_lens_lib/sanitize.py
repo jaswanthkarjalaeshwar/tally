@@ -7,6 +7,10 @@ heuristic that only labels content; TokenLens has no capability to act on
 trace content, which is the real control.
 """
 
+import functools
+import hashlib
+import json
+import math
 import re
 
 MAX_EXCERPT = 240
@@ -19,15 +23,33 @@ _HIDDEN_RE = re.compile(
 # C0 controls except tab and newline, DEL and C1 controls.
 _CONTROL_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
-# Secret patterns. Distinctive prefixes are not anchored, so tokens glued to preceding text
-# (for example "subghp_..." after a hidden character is stripped) still match. Patterns with a
-# "keep" group preserve the key or flag and replace only the value.
-_KEY_WORDS = (r"password|passwd|pwd|secret|api[_\-]?key|access[_\-]?key|private[_\-]?key|"
-              r"client[_\-]?secret|credentials?|auth")
+# Secret redaction is best effort and works in two layers:
+# 1. Structured values (tool inputs) are redacted by key name before they are serialized
+#    (redact_structure), so nested secrets never reach an excerpt in escaped form.
+# 2. Every remaining string is scanned for value shapes (redact): known token prefixes, also when
+#    glued to other text; key-value assignments whose key ends in a secret word, in plain,
+#    quoted, escaped-JSON, "=>" and connection-string form; XML elements; secret flags;
+#    curl -u, sshpass -p and mysql -p; Basic and Bearer authorization; URL credentials.
+# Patterns with a "keep" group preserve the key or flag and replace only the value.
+_KW = (r"pass(?:word|wd|phrase)?(?![A-Za-z])|passwd|passphrase|pwd|secret|api[_\-]?key|access[_\-]?key|"
+       r"private[_\-]?key|client[_\-]?secret|credentials?|account[_\-]?key|shared[_\-]?access[_\-]?key|"
+       r"connection[_\-]?string|authorization|auth(?![A-Za-z])|session[_\-]?key|signing[_\-]?key")
+_KEY = r"(?<![A-Za-z0-9])[A-Za-z0-9_.\-]*?(?:%s)[A-Za-z0-9_\-]*" % _KW
+_TOKEN_KEY = r"(?<![A-Za-z0-9])[A-Za-z0-9_.\-]*?tokens?[A-Za-z0-9_\-]*"
+_QUOTE = r"(?:\\?[\"'])?"
+_SEP = r"\s*(?:=>|[:=])\s*"
+_VAL = (r"(?:\\\"(?:(?!\\\").){4,400}?\\\""
+        r"|\"(?:[^\"\\\n]|\\.){4,400}?\""
+        r"|'(?:[^'\\\n]|\\.){4,400}?'"
+        r"|[^\s'\"\\,;<>]{4,})")
+_LETTER_AHEAD = r"(?=(?:\\?[\"'])?[^\s'\"\\]*[A-Za-z])"
+_FLAG_KW = (r"pass(?:word|wd|phrase)?|pwd|secret|api-?key|access-?key|private-?key|credentials?|"
+            r"account-?key|auth")
 _SECRET_PATTERNS = [(kind, re.compile(rx)) for kind, rx in (
     ("pem-private-key", r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)"),
     ("anthropic-key", r"sk-ant-[A-Za-z0-9_\-]{8,}"),
-    ("openai-key", r"(?<![A-Za-z0-9])sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{16,}"),
+    ("openai-key", r"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{16,}"),
+    ("openai-key", r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{20,}"),
     ("aws-access-key", r"(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])"),
     ("github-token", r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}"),
     ("github-pat", r"github_pat_[A-Za-z0-9_]{20,}"),
@@ -36,13 +58,80 @@ _SECRET_PATTERNS = [(kind, re.compile(rx)) for kind, rx in (
     ("google-api-key", r"AIza[0-9A-Za-z_\-]{30,}"),
     ("jwt", r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
     ("bearer-token", r"(?i)(?P<keep>\bbearer\s+)[A-Za-z0-9_\-\.=+/]{12,}"),
-    ("basic-auth", r"(?i)(?P<keep>\bbasic\s+)[A-Za-z0-9+/]{8,}={0,2}"),
-    ("url-credentials", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@"),
-    ("password-flag", r"(?i)(?P<keep>(?<![A-Za-z0-9])--?(?:password|passwd|pass|pwd|token|secret|api-?key|access-?key)(?:\s+|=))['\"]?[^\s'\"]{4,}"),
+    ("basic-auth", r"(?i)(?P<keep>\bbasic\s+)(?:[A-Za-z0-9+/]{8,}={1,2}|[A-Za-z0-9+/]{16,})(?![A-Za-z0-9+/=])"),
+    ("url-credentials", r"(?i)(?P<keep>\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:)[^/\s@]+(?=@)"),
+    ("curl-user", r"(?P<keep>(?<![A-Za-z0-9\-])(?:-u|--user)(?:\s+|=)['\"]?[^\s:'\"@/]+:)[^\s'\"]+"),
+    ("sshpass", r"(?P<keep>\bsshpass\b[^\n]{0,100}?\s-p\s*)['\"]?[^\s'\"]+"),
     ("mysql-password", r"(?P<keep>\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump)\b[^\n]{0,200}?\s-p)[^\s'\"]{4,}"),
-    ("secret-assignment", r"(?i)(?P<keep>(?<![A-Za-z0-9])[A-Za-z0-9_.\-]*?(?:" + _KEY_WORDS + r")[A-Za-z0-9_\-]*['\"]?\s*[:=]\s*)['\"]?[^\s'\",;]{6,}"),
-    ("token-assignment", r"(?i)(?P<keep>(?<![A-Za-z0-9])[A-Za-z0-9_.\-]*?tokens?[A-Za-z0-9_\-]*['\"]?\s*[:=]\s*)['\"]?(?=[^\s'\",;]*[A-Za-z])[^\s'\",;]{6,}"),
+    ("password-flag", r"(?i)(?P<keep>(?<![A-Za-z0-9])--?[A-Za-z0-9_\-]*?(?:" + _FLAG_KW + r")[A-Za-z0-9_\-]*(?:\s+|=))" + _VAL),
+    ("token-flag", r"(?i)(?P<keep>(?<![A-Za-z0-9])--?[A-Za-z0-9_\-]*?tokens?[A-Za-z0-9_\-]*(?:\s+|=))" + _LETTER_AHEAD + _VAL),
+    ("xml-secret", r"(?i)(?P<keep><(?P<tag>(?=[A-Za-z_])[\w:.\-]*?(?:password|passwd|pwd|secret|token|apikey|api_key|accesskey|"
+                   r"access_key|privatekey|private_key|credential|accountkey)[\w:.\-]*)(?:\s[^<>]*)?>)[^<]+?(?=</(?P=tag)\s*>)"),
+    ("secret-assignment", r"(?i)(?P<keep>" + _KEY + _QUOTE + _SEP + r")" + _VAL),
+    ("token-assignment", r"(?i)(?P<keep>" + _TOKEN_KEY + _QUOTE + _SEP + r")" + _LETTER_AHEAD + _VAL),
 )]
+
+_SENSITIVE_WORDS = ("password", "passwd", "passphrase", "secret", "apikey", "accesskey", "privatekey",
+                    "clientsecret", "authorization", "cookie", "credential", "accountkey", "sharedaccesskey",
+                    "connectionstring", "sessionkey", "signingkey", "encryptionkey", "bearer", "apitoken")
+_SENSITIVE_EXACT = {"pwd", "pass", "auth", "token", "sig", "signature", "key"}
+_AUTH_PART = re.compile(r"(?:^|[_\-.\s])(?:auth|pwd|pass)(?:$|[_\-.\s])", re.I)
+_MAX_NODES = 20000
+
+
+def sensitive_key(key):
+    """'strong' for secret-bearing key names, 'token' for token-named keys, else None."""
+    if not isinstance(key, str):
+        return None
+    norm = re.sub(r"[\s_\-.]", "", key.lower())
+    if any(w in norm for w in _SENSITIVE_WORDS) or norm in _SENSITIVE_EXACT or _AUTH_PART.search(key):
+        return "token" if norm == "token" else "strong"
+    if "token" in norm:
+        return "token"
+    return None
+
+
+def redact_structure(obj, _depth=0, _budget=None):
+    """Redact a JSON-like value: secret-named keys lose their values, string leaves are scanned.
+
+    Token-named keys keep numeric values (token counts are not secrets). Strings that hold JSON
+    are parsed, redacted structurally and re-serialized.
+    """
+    if _budget is None:
+        _budget = [_MAX_NODES]
+    _budget[0] -= 1
+    if _budget[0] < 0 or _depth > 40:
+        return "[TRUNCATED]"
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            kind = sensitive_key(k)
+            if kind and v is not None and not isinstance(v, bool):
+                if kind == "token" and isinstance(v, (int, float)):
+                    out[k] = v
+                else:
+                    out[k] = "[REDACTED]"
+            else:
+                out[k] = redact_structure(v, _depth + 1, _budget)
+        return out
+    if isinstance(obj, list):
+        return [redact_structure(v, _depth + 1, _budget) for v in obj]
+    if isinstance(obj, str):
+        return redact_text(obj, _depth, _budget)
+    return obj
+
+
+def redact_text(text, _depth=0, _budget=None):
+    stripped = text.strip()
+    if stripped[:1] in ("{", "[") and len(stripped) <= 1024 * 1024:
+        try:
+            parsed = json.loads(stripped)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, (dict, list)):
+            return json.dumps(redact_structure(parsed, _depth + 1, _budget), ensure_ascii=False,
+                              separators=(",", ":"))
+    return redact(text)[0]
 
 
 # Heuristic instruction-like patterns (several languages). Labels only.
@@ -130,6 +219,36 @@ def excerpt(text, limit=MAX_EXCERPT):
         "redactions": redactions,
         "hidden_characters_removed": hidden,
     }
+
+
+_RUN_RE = re.compile(r"[A-Za-z0-9+/=]{32,}")
+
+
+def _high_entropy(run):
+    if not (any(c.isdigit() for c in run) and any(c.isalpha() for c in run)):
+        return False
+    counts = {}
+    for c in run:
+        counts[c] = counts.get(c, 0) + 1
+    n = float(len(run))
+    entropy = -sum((v / n) * math.log(v / n, 2) for v in counts.values())
+    return entropy >= 3.5
+
+
+@functools.lru_cache(maxsize=8192)
+def identifier(value, limit=120):
+    """Report-safe identifier (model, session, agent or tool name).
+
+    Hidden characters are removed. If the value contains anything secret-like (a known key prefix,
+    an assignment, or a long high-entropy run), a short hash is printed instead of the text.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    stripped, _ = strip_hidden(value[:2000])
+    _red, n, _kinds = redact(stripped)
+    if n or any(_high_entropy(r) for r in _RUN_RE.findall(stripped)):
+        return "hash:" + hashlib.sha256(stripped.encode("utf-8", "replace")).hexdigest()[:12]
+    return safe_label(stripped, limit)
 
 
 def safe_label(value, limit=80):

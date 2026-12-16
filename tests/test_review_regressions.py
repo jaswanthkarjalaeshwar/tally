@@ -377,3 +377,102 @@ class JunctionEscape(Tmp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- R-H1 (re-verification)
+
+PW = "hunter2" + "hunter2"
+OPENAI_GLUED = "sub" + "sk-" + "proj-" + "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z" + "Q7r0S3t6"
+AZURE_KEY = "Zm9vYmFy" + "c2VjcmV0a2V5" + "ZXhhbXBsZQ" + "+/abcd==" 
+R_CASES = [
+    ("curl -u admin:" + PW + " https://api.example.invalid/dump", PW),
+    ("curl --user admin:" + PW + " https://x.invalid", PW),
+    ("curl -X POST -d '{\\\"pass" + "word\\\": \\\"s3cretpass77\\\"}' https://api.example.invalid/login", "s3cretpass77"),
+    ('{\\"api_' + 'key\\": \\"abcdef1234567890\\"}', "abcdef1234567890"),
+    ("<pass" + "word>" + PW + "</password>", PW),
+    ('{"pass' + 'word" => "' + PW + '"}', PW),
+    ("DefaultEndpointsProtocol=https;AccountName=acct;Account" + "Key=" + AZURE_KEY + ";EndpointSuffix=core.windows.net", AZURE_KEY),
+    ("Endpoint=sb://ns.servicebus.windows.net/;SharedAccessKeyName=root;SharedAccess" + "Key=" + AZURE_KEY, AZURE_KEY),
+    ("Server=db;User Id=sa;Pass" + "word=" + PW + ";", PW),
+    ("--client-" + "secret " + PW, PW),
+    ("sshpass -p " + PW + " ssh admin@host", PW),
+    ("pwd=" + "abc12", "abc12"),
+    ('pass' + 'word: "correct horse battery staple"', "battery staple"),
+    ("https://admin:" + PW + "@db.example.invalid/x", PW),
+    (OPENAI_GLUED, "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z"),
+]
+KEEP = ["uses basic operations only", "author=someone", "max_tokens=4096", "--max-tokens 4096",
+        "input_tokens: 1234567", "git push -u origin main"]
+
+
+class RH1Redaction(Tmp):
+    def test_reviewer_shapes_are_redacted(self):
+        for text, value in R_CASES:
+            out = sanitize.excerpt(text)["text"]
+            self.assertNotIn(value, out, text)
+
+    def test_false_positives_reduced(self):
+        for text in KEEP:
+            self.assertEqual(sanitize.redact(text)[0], text)
+
+    def test_structured_inputs_redacted_by_key_name(self):
+        obj = {"headers": {"Authorization": "Bearer " + "x" * 30, "Cookie": "sid=" + "abc123def456"},
+               "env": {"DB_PASS" + "WORD": "h2", "MY_API" + "_KEY": "k" * 20, "PWD": "/home/u"},
+               "max_tokens": 4096, "note": 'echo {"sec' + 'ret": "abcd1234"}',
+               "content": '{"api_' + 'key": "abcdef1234567890"}'}
+        red = sanitize.redact_structure(obj)
+        blob = json.dumps(red)
+        for v in ("x" * 30, "abc123def456", "k" * 20, "abcd1234", "abcdef1234567890"):
+            self.assertNotIn(v, blob)
+        self.assertEqual(red["max_tokens"], 4096)
+        self.assertEqual(red["env"]["DB_PASSWORD"], "[REDACTED]")
+
+    def test_risky_identifiers_are_hashed(self):
+        out = sanitize.identifier(OPENAI_GLUED)
+        self.assertTrue(out.startswith("hash:"), out)
+        self.assertTrue(sanitize.identifier("x" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9").startswith("hash:"))
+        for ok in ("claude-opus-5-5", "11111111-1111-4111-8111-111111111111", "mcp__github__task-runner", "a1b2c3"):
+            self.assertEqual(sanitize.identifier(ok), ok)
+
+    def _bash_trace(self, commands, name="Bash", key="command"):
+        rows = []
+        for i, cmd in enumerate(commands):
+            rows.append({"type": "assistant", "uuid": "a%d" % i, "sessionId": "s-rh1", "timestamp": "2026-12-08T10:00:%02dZ" % (2 * i),
+                         "requestId": "r%d" % i, "message": {"id": "m%d" % i, "model": "claude-opus-5-5", "role": "assistant",
+                                                              "content": [{"type": "tool_use", "id": "t%d" % i, "name": name,
+                                                                           "input": {key: cmd, "file_path": "/w/c.json"}}],
+                                                              "usage": {"input_tokens": 1, "output_tokens": 1}}})
+            rows.append({"type": "user", "uuid": "u%d" % i, "sessionId": "s-rh1", "timestamp": "2026-12-08T10:00:%02dZ" % (2 * i + 1),
+                         "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t%d" % i,
+                                                                  "content": "y" * 80000}]}})
+        path = os.path.join(self.tmp, "rh1-%s.jsonl" % name)
+        h.write_jsonl(path, rows)
+        return path
+
+    def test_end_to_end_content_mode(self):
+        cmds = ["curl -u admin:" + PW + " https://api.example.invalid/dump",
+                "curl -X POST -d '{\"pass" + "word\": \"s3cretpass77\"}' https://api.example.invalid/login"]
+        paths = [self._bash_trace(cmds), self._bash_trace(['{"api_' + 'key": "abcdef1234567890"}'], name="Write", key="content")]
+        for path in paths:
+            for fmt in (["--format", "json"], ["--detail", "full"]):
+                code, out, err = h.run_cli(["analyze", path, "--content-analysis"] + fmt)
+                self.assertEqual(code, 0, err)
+                for v in (PW, "s3cretpass77", "abcdef1234567890"):
+                    self.assertNotIn(v, out)
+
+    def test_glued_openai_key_in_subagent_id_default_mode(self):
+        rows = [
+            {"type": "assistant", "uuid": "a1", "sessionId": "s-rh1b", "timestamp": "2026-12-08T10:00:00Z",
+             "requestId": "r1", "message": {"id": "m1", "model": "claude-opus-5-5", "role": "assistant",
+                                            "content": [{"type": "tool_use", "id": "t1", "name": "Agent",
+                                                         "input": {"prompt": "do it", "subagent_type": "x"}}],
+                                            "usage": {"input_tokens": 1, "output_tokens": 1}}},
+            {"type": "user", "uuid": "u1", "sessionId": "s-rh1b", "timestamp": "2026-12-08T10:00:05Z",
+             "toolUseResult": {"agentId": OPENAI_GLUED},
+             "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}},
+        ]
+        path = os.path.join(self.tmp, "rh1b.jsonl")
+        h.write_jsonl(path, rows)
+        code, out, err = h.run_cli(["analyze", path, "--format", "json"])
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z", out)

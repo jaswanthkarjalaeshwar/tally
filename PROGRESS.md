@@ -58,14 +58,16 @@ and the deferred low findings.
 | L9 | Package hash differed between Python builds | Fixed (stored entries; same hash on 3.13 and 3.14) |
 | L10 | Tool waits excluded from active time without a separate figure | Fixed (`tool_wait_s`) |
 | L11 | Memory about 1.5 KB per event | Partly fixed: default `--max-events` 1,000,000 and documented; a lower-memory event store is deferred |
+| R-H1 | Re-verification: escaped JSON, `curl -u`, XML, `=>`, Azure keys, `--client-secret VALUE`, `sshpass -p` and a glued `sk-proj-` id still leaked | Fixed structurally: key-name redaction of tool inputs before serialization, extended value patterns, hashed secret-like identifiers; `tests/test_review_regressions.py::RH1Redaction` |
+| R-L1 | Over-redaction ("basic operations", "author=") | Fixed |
 | L12 | README excerpt edited; threat model understated; OpenCode source reference imprecise | Fixed README and threat model; OpenCode reference now names files and branch, but the commit was not recorded (network research paused), so re-verification against a pinned commit is deferred |
 
 ## Executed tests
 
 - Command (repository root): `python -m unittest discover -s tests -t .`
-- 2026-12-16 (after review fixes), Windows 11, Python 3.14.4: 92 tests, OK, 1 skipped.
-- 2026-12-16 (after review fixes), Windows 11, Python 3.13.14
-  (`py -3.13 -m unittest discover -s tests -t .`): 92 tests, OK, 1 skipped.
+- 2026-12-16 (after re-verification fixes), Windows 11, Python 3.14.4: 98 tests, OK, 1 skipped.
+- 2026-12-16 (after re-verification fixes), Windows 11, Python 3.13.14
+  (`py -3.13 -m unittest discover -s tests -t .`): 98 tests, OK, 1 skipped.
 - Skipped test: POSIX symlink escape of a subagent file (needs symlink privilege on Windows). The
   equivalent junction-escape test runs on Windows and passes.
 - Mutation evaluation (inside the suite and `python evals/mutation/run_mutations.py`): 7 of 7
@@ -117,6 +119,9 @@ the opt-in Codex `--match-cwd` read.
   and Markdown reports. Now sanitized and redacted at ingestion; Markdown free text escaped;
   regression test `tests/test_security.py::HostileNames`.
 - Fixed (review H1): redaction gaps for assignment-style, flag, Basic-auth and glued secrets.
+- Fixed (re-verification R-H1): structured key-name redaction before serialization, more value
+  shapes, hashed secret-like identifiers. Residual risk: content mode can still show a secret that
+  has no recognizable key or shape; the metadata-only default writes no message or tool text.
 - Open: none known. Residual risks: `docs/security/threat-model.md`.
 
 ## Blockers

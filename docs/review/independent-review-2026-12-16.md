@@ -217,3 +217,85 @@ M6. Test adequacy gaps let H1 and M1 to M5 through.
   exact SHAs in CONVENTIONS section 10; `persist-credentials: false`; package job with a smoke test
   from the extracted zip. CI has never run, because there is no remote.
 - Authorship hygiene. All 8 commits use the user's identity with no trailers. There is no CLAUDE.md,
+
+## Re-verification (2026-12-16)
+
+Re-checked at commit afc747e (fixes in 604bb8d). Method: I reran my original generators and
+reproductions against the current code, tried new secret shapes against H1, and ran a mutation check
+on the new tests: in a scratch export of HEAD, reverting each fixed file to 52c2d79 made its tests in
+`tests/test_review_regressions.py` fail (sanitize.py: 3 H1 tests; adapters/__init__.py: M5;
+pricing.py: M2 and M4; adapters/codex.py: M1, M3, M5 replay, L1, L3). The repository is unchanged by
+this re-check apart from this section.
+
+Suite: 92 tests, OK (1 skipped) on Python 3.14 (63.8 s) and 3.13 (56.2 s). The skipped test is still
+the symlink test, but the new junction-escape test runs on Windows and passes.
+
+Verdict after re-verification: one high finding remains (R-H1, below). No critical findings. The
+accounting defects are resolved.
+
+### Per-finding status
+
+| Finding | Status | Evidence |
+|---|---|---|
+| H1 | Partly resolved | All 8 original strings are redacted. Original repro 2 (`PGPASSWORD=s3cretpass99`) no longer appears in the content-analysis report. In metadata mode the glued `subghp_...` id is redacted, and the injection scan finds no secrets. New shapes still leak: see R-H1. |
+| M1 | Resolved | Same trace: cache_read and reasoning are null and listed in `unknown_fields`; the estimate is incomplete, with an `unknown_token_counts` warning. |
+| M2 | Resolved | Same trace: 0.0918 USD, equal to my hand calculation. `long_context_unresolved` warning, `lower_bound: true`. |
+| M3 | Resolved | Same trace: status partial, totals from cumulative counters (input 1,500, output 150), `records_incomplete` warning. |
+| M4 | Resolved | Same trace: `complete: false`, `lower_bound: true`. Markdown shows "100 (1 record unknown)" and "(incomplete: 1 record(s) with unknown token counts)". |
+| M5 | Resolved | Identical copy skipped with a `duplicate_input` warning. Tool calls 2 (not 4), no false finding. |
+| M6 | Resolved for the listed defects | The mutation check above shows the new tests catch them, and the junction test now covers Windows. The H1 tests do not include the R-H1 shapes. |
+| L1 | Resolved | Input 1,500 (was 2,500), `cumulative_field_dip` warning. |
+| L2 | Resolved | 1 record, input 1,000, keyed on message.id. |
+| L3 | Resolved | `rg` exit 1 is no longer counted as an error (errors 0). |
+| L4 | Partly resolved; deferral acceptable | My repro now gives 1 tool call (was 2). Prompt and timeline repeats in resumed copies are deferred, because docs/research/trace-formats.md does not cover the resumed-file format. Acceptable for experimental 0.1.0. |
+| L5 | Deferred; acceptable | ADR 0005 keeps discover metadata-only, and the report says that unrelated sessions are listed. I would still default Codex to `--match-cwd` later. |
+| L6 | Resolved (by the new test only) | `test_l6_refused_path_is_not_opened_by_compare` passes; I did not re-run this by hand. |
+| L7 | Documented; acceptable | A named input is explicit user intent, and the credential check covers both the given and the resolved path. |
+| L8 | Documented; acceptable | All SQL is fixed; the authorizer is described as defense in depth, not a sandbox. |
+| L9 | Resolved | `package_skill.py` gives the same sha256 (4d74fea2...) on 3.14 and 3.13. |
+| L10 | Resolved (by the new test only) | `test_l10_tool_waits_reported_separately` passes; I did not re-run this by hand. |
+| L11 | Partly resolved; acceptable | Default `--max-events` lowered to 1,000,000 (about 1.5 GB) and documented; a lower-memory store is deferred. |
+| L12 | Partly resolved | README and threat model updated. The OpenCode source reference names files and branch but no commit. threat-model.md:34-39 now overclaims (see R-H1). |
+
+### New findings
+
+High
+
+R-H1. Redaction is still bypassed by common secret shapes, two of them verified end to end.
+- Where: `skills/token-lens/scripts/token_lens_lib/sanitize.py:27-45` (the `secret-assignment`,
+  `password-flag` and `openai-key` patterns at lines 30, 41, 43-44) and the excerpt source,
+  `adapters/base.py:136` `set_input`,
+  which serializes tool inputs with `canonical_json`. Because of that serialization, any
+  `"key": "value"` inside a string argument appears as `\"key\": \"value\"`. The pattern allows at
+  most one quote between the key and the `:` and does not allow the backslash.
+- Repro (end to end, `analyze <trace> --content-analysis --detail full`): two Bash calls, each with an
+  80,000-character result. The report prints both commands unredacted:
+  `{"command":"curl -u admin:hunter2hunter2 https://api.example.invalid/dump"}` and
+  `{"command":"curl -X POST -d '{\"password\": \"s3cretpass77\"}' https://api.example.invalid/login"}`.
+  `excerpt(canonical_json({"content": '{"api_key": "abcdef1234567890"}', ...}))` (the excerpt of a
+  Write call that writes a JSON config) also keeps the key value.
+- Also unredacted, by direct `redact()`: `<password>hunter2hunter2</password>`,
+  `{"password" => "hunter2hunter2"}`, Azure `AccountKey=<base64>`,
+  `--client-secret hunter2hunter2` (flag and value separated by a space), `sshpass -p hunter2hunter2`,
+  and a glued OpenAI key in an identifier (`"sub" + "sk-proj-..."`; the `openai-key` pattern kept its
+  look-behind). This last one reproduces original repro 3 with an OpenAI key instead of a GitHub token,
+  in default metadata mode. Values shorter than 6 characters (`pwd=abc12`) are kept, and passphrases
+  with spaces lose only their first word.
+- Why high: content mode is opt-in, but excerpts are built from serialized tool inputs. So escaped
+  JSON is the normal form of a nested secret there, not an unusual format, and `curl -u` is a routine
+  command. threat-model.md:34-39 says glued prefixes and JSON `"password":` are covered, which is true
+  only for unescaped JSON and non-OpenAI prefixes.
+- Fix: redact each string leaf of the tool input before serializing it (or run `redact` on the text
+  with JSON escapes undone). Allow `\\?["']` around the key and before the value. Add `-u user:pass`,
+  `<key>value</key>`, `=>`, `AccountKey=`/`SharedAccessKey=`, and any `--*secret*|*token*|*password*|*key*`
+  flag followed by a space and a value. Drop the look-behind on `sk-` only where a delimiter follows
+  (`sk-(?:proj-|svcacct-|admin-)`) to limit false positives. Add these strings to `CASES`, and correct
+  threat-model.md:34-39.
+
+Low
+
+R-L1. The new patterns over-redact ordinary text: `uses basic operations only` becomes
+`uses basic [REDACTED:basic-auth] only`, and `author=someone` becomes
+`author=[REDACTED:secret-assignment]`. This is harmless for privacy but makes excerpts harder to read.
+Require base64 with a `=` pad or a length of at least 16 for `basic`, and match `auth` only as a whole
+word or followed by `_`/`-`. Numeric fields such as `max_tokens=4096` are correctly left alone.

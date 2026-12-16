@@ -31,10 +31,16 @@ database (also holds credential and account tables), the user's filesystem, and 
 ## Residual risks
 
 - Metadata and fingerprints can still reveal behaviour (how often a file was read).
-- Secret redaction is pattern-based. It covers known token prefixes (also when glued to other
-  text), key-value assignments whose key ends in a secret word (`DB_PASSWORD=`,
-  `AWS_SECRET_ACCESS_KEY=`, JSON `"password":`), `--password` style flags, mysql `-p`, Basic and
-  Bearer authorization and URLs with credentials. Secrets without a recognizable key or prefix
-  (for example a bare random string passed positionally) are not detected; use content mode only
-  when needed.
+- Secret redaction is best effort, based on key names and value patterns. Structured tool
+  inputs are redacted by key name before serialization (password, passwd, passphrase, pwd,
+  secret, token, api key, access key, private key, client secret, authorization, cookie,
+  credential, account key, shared access key, connection string and similar). Remaining text is
+  scanned for known token prefixes (also when glued to other text), assignments in plain, quoted,
+  escaped-JSON, `=>` and connection-string form (`AccountKey=`, `SharedAccessKey=`, `Password=`),
+  XML elements, secret flags (`--password`, `--client-secret VALUE`), `curl -u`, `sshpass -p`,
+  mysql `-p`, Basic and Bearer authorization and URL credentials. Report identifiers (model,
+  session, agent and tool names) that look secret-like are replaced by a short hash. A secret with
+  no recognizable key or shape (for example a bare random string passed positionally) can still
+  appear in a `--content-analysis` excerpt, so content mode carries residual risk. The
+  metadata-only default, which writes no message or tool text, is the real control.
 - An agent may still follow instructions it sees in excerpts; SKILL.md tells it not to.

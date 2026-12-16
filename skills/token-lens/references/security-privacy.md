@@ -27,6 +27,11 @@
 - `--show-paths`: adds sanitized, truncated tool target paths.
 - Identifiers read from traces (model, session, agent and tool names, entry types) are sanitized
   and redacted in every mode.
+- Redaction is best effort (key names plus value patterns; shapes listed in
+  `docs/security/threat-model.md` of the repository). Tool inputs are redacted by key name before
+  they are serialized; identifiers that look secret-like are printed as a short hash. Content
+  mode therefore carries residual risk: a secret with no recognizable key or shape can appear in an
+  excerpt. The metadata-only default is the real control.
 - `--content-analysis`: adds sanitized, redacted excerpts of at most 240 characters, enables
   near-duplicate delegation detection and flags instruction-like content as
   `untrusted_instruction_observed` (action `ignored`).
