@@ -6,6 +6,9 @@ deduplicated totals, finds inefficiency patterns (duplicate reads, repeated fail
 oversized tool output, loops, cache expiry after idle gaps) and links every finding to the trace
 events that support it.
 
+Status: version 0.1.0, unreleased and experimental. The deterministic core is tested; an
+independent review and runtime tests inside agent hosts are still pending (see `PROGRESS.md`).
+
 ## Why install it instead of asking your agent
 
 An agent asked "where did my tokens go?" reads a few log lines and estimates. TokenLens computes:

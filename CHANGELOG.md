@@ -23,3 +23,7 @@ Semantic Versioning.
 - Bundled price tables for Anthropic and OpenAI models verified on 2026-12-16.
 - Versioned JSON report schema with a stdlib validator; Markdown summaries.
 - Tests, mutation evaluation, repository tools and CI workflow.
+
+### Security
+- Identifiers read from traces (model, session, agent and tool names, entry types) are sanitized
+  and secret-redacted at ingestion; Markdown output escapes trace-derived free text.

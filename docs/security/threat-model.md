@@ -23,7 +23,7 @@ database (also holds credential and account tables), the user's filesystem, and 
 | Writing or modifying data | No writes except named outputs, atomic, no overwrite without `--overwrite`; SQLite writes denied | Yes |
 | Executing content | No subprocesses, eval, exec, pickle or network (checked by `tools/security_lint.py`) | Yes |
 | Resource exhaustion | Streaming with line, byte, event, file and time budgets | Yes |
-| Leaking content into reports | Metadata-only default; excerpts only with `--content-analysis`, sanitized, redacted, truncated | Yes |
+| Leaking content into reports | Metadata-only default; excerpts only with `--content-analysis`, sanitized, redacted, truncated; identifiers taken from traces (model, session, agent, tool names, entry types) are sanitized and redacted at ingestion; Markdown free text is escaped | Yes |
 | Prompt injection via traces | Content is never interpreted; instruction-like text is labelled as a security event | Labelling yes; resistance of the reading agent depends on the model |
 | Misleading numbers from tampered traces | Cross-checks and warnings (duplicate records, gaps, suspected cumulative fields) | Partial: a consistent forgery cannot be detected |
 | Fingerprint dictionary attacks | Per-run random HMAC salt | Yes, unless the user fixes a salt |
