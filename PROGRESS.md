@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last updated: 2026-12-16. Version 0.1.0 (unreleased, experimental). Branch `main`, no remote.
+Last updated: 2026-12-16. Version 0.1.0 (early release). Branch `main`, published at github.com/jaswanthkarjalaeshwar/token-lens.
 
 ## Current state
 
@@ -21,7 +21,7 @@ Release status: an independent review was completed on 2026-12-16
 (`docs/review/independent-review-2026-12-16.md`: 0 critical, 1 high, 6 medium, 12 low). The high
 and all medium findings are fixed with regression tests (see below). Remaining before a
 non-experimental release: a runtime test inside Claude Code (Codex and OpenCode passed on
-2026-12-16, see docs/evaluation/runtime-tests.md), CI on a remote, and the deferred low findings.
+2026-12-16, see docs/evaluation/runtime-tests.md) and the deferred low findings. CI passed on Ubuntu, macOS and Windows on 2026-12-17.
 
 ## Milestones (commits)
 
@@ -84,7 +84,7 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 
 ## Not executed
 
-- CI (no remote): Linux, macOS, Python 3.10 to 3.12.
+- None for CI: the first GitHub Actions run (49939020433) passed every job.
 - Activation, workflow, adversarial agent-level, baseline and cross-model evaluations
   (`evals/`); no improvement claims are made.
 
