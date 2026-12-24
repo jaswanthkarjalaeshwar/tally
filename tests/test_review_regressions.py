@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 from tests import helpers as h
-from token_lens_lib import sanitize
+from tally_lib import sanitize
 
 
 def cx(ts, typ, payload, **extra):
@@ -318,9 +318,9 @@ class LowFindings(Tmp):
         os.makedirs(d)
         bad = os.path.join(d, "report.json")
         with open(bad, "w", encoding="utf-8") as fh:
-            fh.write('{"schema": "token-lens.report"}')
+            fh.write('{"schema": "tally.report"}')
         calls = []
-        from token_lens_lib import extra_commands
+        from tally_lib import extra_commands
         real = extra_commands._is_json_doc
         with mock.patch.object(extra_commands, "_is_json_doc", side_effect=lambda p: calls.append(p) or real(p)):
             code, out, err = h.run_cli(["compare", bad, h.CX_RECORDS, "--format", "json"])

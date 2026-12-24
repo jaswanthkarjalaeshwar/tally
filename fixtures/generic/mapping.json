@@ -1,5 +1,5 @@
 {
-  "schema": "token-lens.mapping",
+  "schema": "tally.mapping",
   "schema_version": "1.0.0",
   "format": "jsonl",
   "fields": {

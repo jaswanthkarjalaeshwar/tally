@@ -61,10 +61,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python tools/package_skill.py --check
-      - run: python tools/package_skill.py --out dist/token-lens.zip
+      - run: python tools/package_skill.py --out dist/tally.zip
       - name: Smoke test from the extracted package
         run: |
           mkdir -p "/tmp/tl pkg"
-          python -c "import zipfile; zipfile.ZipFile('dist/token-lens.zip').extractall('/tmp/tl pkg')"
-          python -I "/tmp/tl pkg/token-lens/scripts/token_lens.py" analyze fixtures/codex/records/*.jsonl --format json --deterministic > /tmp/report.json
+          python -c "import zipfile; zipfile.ZipFile('dist/tally.zip').extractall('/tmp/tl pkg')"
+          python -I "/tmp/tl pkg/tally/scripts/tally.py" analyze fixtures/codex/records/*.jsonl --format json --deterministic > /tmp/report.json
           python -c "import json; r=json.load(open('/tmp/report.json')); assert r['usage']['totals']['processed_total'] == 5730"

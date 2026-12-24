@@ -1,6 +1,6 @@
-"""Install the token-lens skill folder for Claude Code, Codex or OpenCode.
+"""Install the tally skill folder for Claude Code, Codex or OpenCode.
 
-Copies skills/token-lens into the agent's skill directory. Prints the plan and does nothing
+Copies skills/tally into the agent's skill directory. Prints the plan and does nothing
 without --yes. Refuses to replace an existing, different skill unless --force. Never edits
 agent configuration.
 
@@ -18,8 +18,8 @@ import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(ROOT, "skills", "token-lens")
-NAME = "token-lens"
+SKILL = os.path.join(ROOT, "skills", "tally")
+NAME = "tally"
 
 
 def targets(agent, scope, project_dir):

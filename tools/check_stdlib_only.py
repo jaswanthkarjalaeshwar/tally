@@ -8,8 +8,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL_SCRIPTS = os.path.join(ROOT, "skills", "token-lens", "scripts")
-LOCAL = {"token_lens_lib"}
+SKILL_SCRIPTS = os.path.join(ROOT, "skills", "tally", "scripts")
+LOCAL = {"tally_lib"}
 
 
 def main():

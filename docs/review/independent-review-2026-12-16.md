@@ -1,6 +1,6 @@
-# TokenLens independent release review (2026-12-16)
+# tally independent release review (2026-12-16)
 
-Reviewed: repository `token-lens` at commit 52c2d79 (8 commits), skill folder `skills/token-lens`.
+Reviewed: repository `tally` at commit 52c2d79 (8 commits), skill folder `skills/tally`.
 
 Method: I read the code paths that produce numbers and reports, ran the suite on both local
 interpreters, and ran the CLI under `python -I` on synthetic adversarial traces written for this
@@ -23,14 +23,14 @@ Counts: critical 0, high 1, medium 6, low 12.
 
 | # | Item | Verdict | Evidence |
 |---|---|---|---|
-| 1 | SKILL.md validates against the specification | Met | `tools/validate_skill.py` prints "valid". Checked by hand against the Agent Skills specification and its reference validator: the only keys are name, description, license, compatibility and metadata; name `token-lens` matches the folder and the pattern; description is 656 characters, compatibility 146; body is 107 lines (about 1,600 tokens); every `references/` path exists. |
+| 1 | SKILL.md validates against the specification | Met | `tools/validate_skill.py` prints "valid". Checked by hand against the Agent Skills specification and its reference validator: the only keys are name, description, license, compatibility and metadata; name `tally` matches the folder and the pattern; description is 656 characters, compatibility 146; body is 107 lines (about 1,600 tokens); every `references/` path exists. |
 | 2 | Deterministic core performs the advertised minimum | Partly met | Claude Code, OpenCode, Codex-records and Codex-cumulative totals matched hand calculations on normal traces. M1 to M5 give wrong or misleadingly "complete" numbers in edge cases. |
 | 3 | Essential tests execute successfully | Met | 75 tests, OK (1 skipped) on Python 3.14.4 (55.8 s) and 3.13.14 (55.9 s). |
 | 4 | Security boundary tests present and executed | Partly met | Tests exist and run. The symlink-escape test is skipped on this Windows machine. The redaction test only uses secrets with a space before them, so H1 goes undetected (M6). |
 | 5 | Invalid and incomplete input handled predictably | Partly met | Corrupted, truncated and oversized lines give `partial`. A credential path or `.env` exits 3 with a blocked report. A directory is a usage error. A swapped-view SQLite database fails closed. But unknown Codex fields become 0 (M1), and unknown counts are priced as 0 (M4). |
 | 6 | Evidence-backed structured output | Met | Every finding's evidence ids resolve in `evidence[]`. The reports validate against the shipped schema (the suite checks this). `--deterministic` JSON was byte-identical across runs and across 3.13 and 3.14. |
-| 7 | Installation instructions accurate | Met | README paths match the Claude Code, Codex and OpenCode skill documentation. `tools/install_skill.py` does a dry run by default, installs only with `--yes`, and refused to replace a modified copy without `--force` (exit 1). The marketplace name is `token-lens`, not the reserved name. The `npx skills` and plugin routes cannot be verified without a remote. |
-| 8 | Operates independently | Met | I copied `skills/token-lens` to `...\inst ållé 空白\skills dir\` and ran capabilities, analyze and `pricing show` with `python -I` and `py -3.13 -I` from another working directory. Both gave identical totals and cost. There are no cross-skill imports and no third-party imports, and every file parses with `feature_version=(3, 10)`. |
+| 7 | Installation instructions accurate | Met | README paths match the Claude Code, Codex and OpenCode skill documentation. `tools/install_skill.py` does a dry run by default, installs only with `--yes`, and refused to replace a modified copy without `--force` (exit 1). The marketplace name is `tally`, not the reserved name. The `npx skills` and plugin routes cannot be verified without a remote. |
+| 8 | Operates independently | Met | I copied `skills/tally` to `...\inst ållé 空白\skills dir\` and ran capabilities, analyze and `pricing show` with `python -I` and `py -3.13 -I` from another working directory. Both gave identical totals and cost. There are no cross-skill imports and no third-party imports, and every file parses with `feature_version=(3, 10)`. |
 | 9 | Limitations documented | Met | README, SKILL.md and `references/accounting.md` list the limits. Two consequences are understated: M2 is documented as "applied per increment" without saying that this overstates cost, and threat-model.md:34 calls redaction misses "unusual formats". |
 | 10 | Compatibility claims reflect evidence | Met | The three hosts are "Documented but untested". Only the direct CLI on Windows with 3.13 and 3.14 is "Tested", backed by the suite. The OpenCode line "Verified against OpenCode source" could not be reproduced offline (see L12). |
 | 11 | Independent review completed | Met (this document) | The findings below are open. |
@@ -41,7 +41,7 @@ Counts: critical 0, high 1, medium 6, low 12.
 ### High
 
 H1. Secret redaction misses the most common assignment forms, and content-analysis reports print them.
-- Where: `skills/token-lens/scripts/token_lens_lib/sanitize.py:36-38`. The `secret-assignment` pattern
+- Where: `skills/tally/scripts/tally_lib/sanitize.py:36-38`. The `secret-assignment` pattern
   needs a word boundary before the keyword, so `DB_PASSWORD=`, `MY_API_KEY=`,
   `AWS_SECRET_ACCESS_KEY=` and `PGPASSWORD=` never match. Also `sanitize.py:27-33`: the leading `\b`
   on the AWS, GitHub, Slack, Stripe, Google and JWT patterns fails when the token follows a letter,
@@ -263,7 +263,7 @@ accounting defects are resolved.
 High
 
 R-H1. Redaction is still bypassed by common secret shapes, two of them verified end to end.
-- Where: `skills/token-lens/scripts/token_lens_lib/sanitize.py:27-45` (the `secret-assignment`,
+- Where: `skills/tally/scripts/tally_lib/sanitize.py:27-45` (the `secret-assignment`,
   `password-flag` and `openai-key` patterns at lines 30, 41, 43-44) and the excerpt source,
   `adapters/base.py:136` `set_input`,
   which serializes tool inputs with `canonical_json`. Because of that serialization, any

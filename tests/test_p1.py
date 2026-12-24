@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from tests import helpers as h
-from token_lens_lib.extra_commands import encode_claude_project
+from tally_lib.extra_commands import encode_claude_project
 
 
 def totals(rep):
@@ -46,7 +46,7 @@ class Generic(Tmp):
                 enumerate([(100, 10), (100, 10), (250, 30), (40, 5), (90, 12)])]
         path = os.path.join(self.tmp, "c.jsonl")
         h.write_jsonl(path, rows)
-        m = self.write("m.json", {"schema": "token-lens.mapping", "format": "jsonl",
+        m = self.write("m.json", {"schema": "tally.mapping", "format": "jsonl",
                                   "fields": {"timestamp": "/t", "input_tokens": "/in", "output_tokens": "/out"},
                                   "semantics": {"usage_mode": "cumulative", "cached_input": "separate",
                                                 "dedupe": "none"}})
@@ -57,7 +57,7 @@ class Generic(Tmp):
         self.assertEqual(rep["usage"]["totals"]["output_total"], 42)
 
     def test_invalid_mapping_is_usage_error(self):
-        m = self.write("bad.json", {"schema": "token-lens.mapping", "format": "csv", "fields": {"nope": "x"},
+        m = self.write("bad.json", {"schema": "tally.mapping", "format": "csv", "fields": {"nope": "x"},
                                     "semantics": {"usage_mode": "sometimes"}})
         code, out, err = h.run_cli(["analyze", h.GENERIC, "--provider", "generic", "--mapping", m])
         self.assertEqual(code, 2)
@@ -103,7 +103,7 @@ class Compare(Tmp):
         self.assertIn("Quality was not assessed", rep["comparison"]["verdict"]["note"])
 
     def test_tampered_report_rejected(self):
-        bad = self.write("bad.json", {"schema": "token-lens.report", "usage": {}})
+        bad = self.write("bad.json", {"schema": "tally.report", "usage": {}})
         code, out, err = h.run_cli(["compare", bad, h.CX_RECORDS])
         self.assertEqual(code, 2)
 

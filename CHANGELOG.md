@@ -5,6 +5,8 @@ Semantic Versioning.
 
 ## [0.1.0] - Unreleased
 
+The skill, its folder, its command and the repository are now called tally. Report schema names changed with it.
+
 Licensed under the MIT license.
 
 ### Added

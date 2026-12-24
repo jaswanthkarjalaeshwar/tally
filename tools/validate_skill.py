@@ -1,4 +1,4 @@
-"""Validate skills/token-lens against the Agent Skills specification (the same checks as its reference
+"""Validate skills/tally against the Agent Skills specification (the same checks as its reference
 validator, skills-ref) plus repository hygiene.
 
 Usage: python tools/validate_skill.py [skill_dir]
@@ -134,7 +134,7 @@ def validate(skill_dir):
 
 
 def main(argv):
-    skill_dir = argv[1] if len(argv) > 1 else os.path.join(ROOT, "skills", "token-lens")
+    skill_dir = argv[1] if len(argv) > 1 else os.path.join(ROOT, "skills", "tally")
     errors, warnings = validate(skill_dir)
     for w in warnings:
         print("warning: " + w)

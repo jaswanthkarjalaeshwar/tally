@@ -7,9 +7,9 @@ import tempfile
 import unittest
 
 from tests import helpers as h
-from token_lens_lib import sanitize
-from token_lens_lib.errors import BlockedError
-from token_lens_lib.inputs import check_input_file
+from tally_lib import sanitize
+from tally_lib.errors import BlockedError
+from tally_lib.inputs import check_input_file
 
 
 class Paths(unittest.TestCase):
@@ -87,11 +87,11 @@ class Paths(unittest.TestCase):
         code, _, _ = h.run_cli(["analyze", h.CX_RECORDS, "--json-out", out, "--overwrite"])
         self.assertEqual(code, 0)
         with open(out, encoding="utf-8") as fh:
-            self.assertEqual(json.load(fh)["schema"], "token-lens.report")
+            self.assertEqual(json.load(fh)["schema"], "tally.report")
         os.makedirs(os.path.join(self.tmp, ".ssh"))
         code, _, _ = h.run_cli(["analyze", h.CX_RECORDS, "--json-out", os.path.join(self.tmp, ".ssh", "r.json")])
         self.assertEqual(code, 2)
-        leftovers = [n for n in os.listdir(self.tmp) if n.startswith(".tokenlens-")]
+        leftovers = [n for n in os.listdir(self.tmp) if n.startswith(".tally-")]
         self.assertEqual(leftovers, [])
 
     def test_reports_do_not_contain_absolute_input_paths(self):

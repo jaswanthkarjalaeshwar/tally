@@ -1,9 +1,9 @@
-"""Build a deterministic zip of skills/token-lens and print its sha256.
+"""Build a deterministic zip of skills/tally and print its sha256.
 
 Entries are stored uncompressed so the archive bytes do not depend on the zlib build of the
 interpreter (deflate output differs between Python builds).
 
-Usage: python tools/package_skill.py [--out dist/token-lens.zip] [--check]
+Usage: python tools/package_skill.py [--out dist/tally.zip] [--check]
 --check builds twice into a temporary directory and fails if the hashes differ.
 """
 
@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(ROOT, "skills", "token-lens")
+SKILL = os.path.join(ROOT, "skills", "tally")
 FIXED = (1980, 1, 1, 0, 0, 0)
 
 
@@ -48,7 +48,7 @@ def build(out_path, skill_dir=SKILL):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--out", default=os.path.join(ROOT, "dist", "token-lens.zip"))
+    p.add_argument("--out", default=os.path.join(ROOT, "dist", "tally.zip"))
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     if a.check:

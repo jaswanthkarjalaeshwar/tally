@@ -1,5 +1,5 @@
 {
-  "schema": "token-lens.pricing",
+  "schema": "tally.pricing",
   "schema_version": "1.0.0",
   "provider": "anthropic",
   "currency": "USD",

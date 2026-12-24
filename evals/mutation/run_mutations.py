@@ -14,15 +14,15 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "skills", "token-lens", "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "skills", "tally", "scripts"))
 
-from token_lens_lib import cli  # noqa: E402
+from tally_lib import cli  # noqa: E402
 
 FIX = os.path.join(ROOT, "fixtures")
 CC_SID = "11111111-1111-4111-8111-111111111111"
 CC_DIR = os.path.join(FIX, "claude-code", "basic")
 CX = os.path.join(FIX, "codex", "records", "rollout-2026-12-02T09-00-00-22222222-2222-4222-8222-222222222222.jsonl")
-PRICES = os.path.join(ROOT, "skills", "token-lens", "assets", "pricing", "anthropic.json")
+PRICES = os.path.join(ROOT, "skills", "tally", "assets", "pricing", "anthropic.json")
 
 
 def analyze(args):

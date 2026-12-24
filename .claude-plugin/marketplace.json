@@ -1,12 +1,12 @@
 {
-  "name": "token-lens",
+  "name": "tally",
   "owner": {
     "name": "Jaswanth Karjala Eshwar"
   },
-  "description": "TokenLens agent skill: where agent sessions spend tokens, time and money, with evidence-backed inefficiency findings.",
+  "description": "tally agent skill: where agent sessions spend tokens, time and money, with evidence-backed inefficiency findings.",
   "plugins": [
     {
-      "name": "token-lens",
+      "name": "tally",
       "source": "./",
       "description": "Analyze Claude Code, Codex and OpenCode session traces for token, time and cost efficiency."
     }

@@ -3,10 +3,10 @@
 import unittest
 
 from tests import helpers as h  # noqa: F401  (sets sys.path)
-from token_lens_lib import fingerprint, schema, util
-from token_lens_lib.adapters.base import parse_shell_read, patch_targets
-from token_lens_lib.adapters.codex import _error_from_output
-from token_lens_lib.model import Usage
+from tally_lib import fingerprint, schema, util
+from tally_lib.adapters.base import parse_shell_read, patch_targets
+from tally_lib.adapters.codex import _error_from_output
+from tally_lib.model import Usage
 
 
 class Util(unittest.TestCase):
@@ -66,7 +66,7 @@ class ShellParsing(unittest.TestCase):
 
 class SchemaValidator(unittest.TestCase):
     def test_rejects_bad_report(self):
-        errs = schema.validate_report({"schema": "token-lens.report"})
+        errs = schema.validate_report({"schema": "tally.report"})
         self.assertTrue(any("missing required" in e for e in errs))
         good = h.run_json(["capabilities"])[1]
         good["findings"] = [{"id": "F-bad"}]

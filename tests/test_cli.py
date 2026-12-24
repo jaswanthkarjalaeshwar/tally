@@ -8,7 +8,7 @@ import time
 import unittest
 
 from tests import helpers as h
-from token_lens_lib import __version__, pricing
+from tally_lib import __version__, pricing
 
 
 class Commands(unittest.TestCase):
@@ -48,7 +48,7 @@ class Commands(unittest.TestCase):
             js, md = os.path.join(tmp, "r.json"), os.path.join(tmp, "r.md")
             code, out, err = h.run_cli(["analyze", h.CC_MAIN, "--json-out", js, "--md-out", md])
             self.assertEqual(code, 0)
-            self.assertTrue(out.startswith("# TokenLens analysis"))
+            self.assertTrue(out.startswith("# tally analysis"))
             with open(js, encoding="utf-8") as fh:
                 self.assertEqual(h.schema_errors(json.load(fh)), [])
             with open(md, encoding="utf-8") as fh:
@@ -105,7 +105,7 @@ class Pricing(unittest.TestCase):
         try:
             bad = os.path.join(tmp, "bad.json")
             with open(bad, "w", encoding="utf-8") as fh:
-                json.dump({"schema": "token-lens.pricing", "provider": "x", "currency": "EUR",
+                json.dump({"schema": "tally.pricing", "provider": "x", "currency": "EUR",
                            "unit": "per_million_tokens", "retrieved_at": "2026-13-01", "sources": [],
                            "models": [{"model": "m", "prices": {"input": -1, "output": 1, "bogus": 2}}]}, fh)
             code, rep, _ = h.run_json(["pricing", "validate", bad])
@@ -125,7 +125,7 @@ class Pricing(unittest.TestCase):
         self.assertIn("unknown_price", {w["code"] for w in rep["warnings"]})
 
     def test_modifiers_fast_geo_long_context(self):
-        from token_lens_lib.model import Usage
+        from tally_lib.model import Usage
         book = pricing.PriceBook(pricing.load_tables())
         entry, table = book.lookup("claude-opus-5-5")
         u = Usage(1000, 0, 0, 0, 0, 1000, None, "subset_of_output", speed="fast", inference_geo="us")
@@ -145,9 +145,9 @@ class Standalone(unittest.TestCase):
     def test_copied_skill_runs_isolated_from_odd_path(self):
         tmp = tempfile.mkdtemp(prefix="tl standalone ü ")
         try:
-            dest = os.path.join(tmp, "skills dir é", "token-lens")
+            dest = os.path.join(tmp, "skills dir é", "tally")
             shutil.copytree(h.SKILL, dest, ignore=shutil.ignore_patterns("__pycache__"))
-            script = os.path.join(dest, "scripts", "token_lens.py")
+            script = os.path.join(dest, "scripts", "tally.py")
             p = h.run_subprocess(["analyze", h.CC_MAIN, "--format", "json", "--deterministic"], script=script, cwd=tmp)
             self.assertEqual(p.returncode, 0, p.stderr)
             rep = json.loads(p.stdout)

@@ -17,6 +17,6 @@ CLI (cli.py)
   resumed or forked files are counted once.
 - Fingerprints: in-memory SHA-256 digests for equality; reports carry HMAC-SHA256 values under a
   per-run salt.
-- The skill folder is self-contained: no imports outside `skills/token-lens/scripts`.
+- The skill folder is self-contained: no imports outside `skills/tally/scripts`.
 
 Decision records: `docs/architecture/decisions/`.

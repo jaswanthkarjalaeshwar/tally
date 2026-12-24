@@ -1,6 +1,6 @@
 """AST security lint for the shipped skill code.
 
-Forbids: eval/exec/compile, os.system/os.popen, subprocess (TokenLens runs no subprocesses),
+Forbids: eval/exec/compile, os.system/os.popen, subprocess (tally runs no subprocesses),
 pickle/marshal, non-literal __import__/import_module, network modules, sqlite3 outside the
 OpenCode adapter, and file writes outside output.py.
 Usage: python tools/security_lint.py
@@ -11,7 +11,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL_SCRIPTS = os.path.join(ROOT, "skills", "token-lens", "scripts")
+SKILL_SCRIPTS = os.path.join(ROOT, "skills", "tally", "scripts")
 NETWORK = {"socket", "ssl", "urllib", "http", "ftplib", "smtplib", "telnetlib", "xmlrpc", "asyncio"}
 BANNED_MODULES = {"subprocess", "pickle", "marshal", "shelve", "ctypes", "multiprocessing"} | NETWORK
 WRITE_MODES = ("w", "a", "x", "+")
@@ -44,7 +44,7 @@ def lint_file(path):
             for kw in node.keywords:
                 if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
                     problems.append("%s:%d shell=True" % (rel, node.lineno))
-            if name in ("open", "fdopen") and not rel.endswith("token_lens_lib/output.py"):
+            if name in ("open", "fdopen") and not rel.endswith("tally_lib/output.py"):
                 mode = None
                 if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant):
                     mode = node.args[1].value

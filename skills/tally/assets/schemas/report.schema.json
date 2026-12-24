@@ -1,0 +1,670 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tally.invalid/schemas/report.schema.json",
+  "title": "tally report",
+  "description": "Report envelope shared by all tally commands. Skill-specific sections (usage, durations, cost, ...) are optional and appear beside the envelope. Consumers must treat every field as untrusted data.",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "tool",
+    "run",
+    "status",
+    "execution",
+    "scope",
+    "inputs",
+    "summary",
+    "findings",
+    "evidence",
+    "coverage",
+    "unresolved_questions",
+    "warnings",
+    "security_events",
+    "resources",
+    "next_actions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "tally.report"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "tally"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "id",
+        "started_at",
+        "finished_at",
+        "deterministic"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^run-[0-9a-f]{16}$"
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deterministic": {
+          "type": "boolean"
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "state",
+        "reasons"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "complete",
+            "partial",
+            "blocked",
+            "failed"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "required": [
+        "mode",
+        "capabilities",
+        "limitations"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "full",
+            "standard",
+            "restricted",
+            "advisory"
+          ]
+        },
+        "capabilities": {
+          "type": "object",
+          "required": [
+            "available",
+            "unavailable"
+          ],
+          "properties": {
+            "available": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "unavailable": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scope": {
+      "type": "object"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "summary": {
+      "type": "object"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "analyzed",
+        "skipped",
+        "unsupported",
+        "notes"
+      ],
+      "properties": {
+        "analyzed": {
+          "type": "array"
+        },
+        "skipped": {
+          "type": "array"
+        },
+        "unsupported": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unresolved_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "security_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "detail",
+          "action",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S-[0-9a-f]{12}$"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "ignored",
+              "refused",
+              "redacted",
+              "recorded"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "required": [
+        "elapsed_ms",
+        "files_read",
+        "bytes_read"
+      ],
+      "properties": {
+        "elapsed_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "files_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "events_read": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "next_actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "rationale",
+          "requires_authorization"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "const": "advisory"
+          },
+          "text": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "requires_authorization": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "required": [
+        "totals",
+        "by_model",
+        "by_agent"
+      ],
+      "properties": {
+        "totals": {
+          "$ref": "#/$defs/tally"
+        },
+        "by_model": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tally"
+          }
+        },
+        "by_agent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tally"
+          }
+        }
+      }
+    },
+    "accounting": {
+      "type": "object",
+      "required": [
+        "methodology",
+        "sessions"
+      ]
+    },
+    "durations": {
+      "type": "object",
+      "required": [
+        "idle_gap_threshold_s",
+        "overall",
+        "per_session",
+        "per_agent"
+      ]
+    },
+    "cost": {
+      "type": "object",
+      "required": [
+        "currency",
+        "disclaimer"
+      ],
+      "properties": {
+        "currency": {
+          "const": "USD"
+        }
+      }
+    },
+    "tools": {
+      "type": "object"
+    },
+    "cache": {
+      "type": "object"
+    },
+    "context": {
+      "type": "object"
+    },
+    "coordination": {
+      "type": "object"
+    },
+    "outcomes": {
+      "type": "object"
+    },
+    "sessions": {
+      "type": "array"
+    },
+    "api": {
+      "type": "object"
+    },
+    "comparison": {
+      "type": "object"
+    },
+    "simulation": {
+      "type": "object"
+    },
+    "forecast": {
+      "type": "object"
+    },
+    "discovery": {
+      "type": "object"
+    },
+    "pricing": {
+      "type": "object"
+    },
+    "detection": {
+      "type": "object"
+    },
+    "capabilities": {
+      "type": "object"
+    },
+    "gate": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "ref",
+        "sha256",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^in-[0-9]+$"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "provenance": {
+          "type": "string"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "id",
+        "category",
+        "title",
+        "severity",
+        "basis",
+        "method",
+        "confidence",
+        "evidence",
+        "details"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^F-[0-9a-f]{12}$"
+        },
+        "category": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "basis": {
+          "enum": [
+            "observed",
+            "derived"
+          ]
+        },
+        "method": {
+          "enum": [
+            "rule",
+            "heuristic",
+            "measurement"
+          ]
+        },
+        "confidence": {
+          "type": "object",
+          "required": [
+            "level",
+            "basis"
+          ],
+          "properties": {
+            "level": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "basis": {
+              "type": "string"
+            }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^E-[0-9a-f]{12}$"
+          }
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "source",
+        "lines",
+        "excerpt",
+        "sha256"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^E-[0-9a-f]{12}$"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": "object"
+        },
+        "lines": {
+          "type": "array"
+        },
+        "excerpt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "text",
+                "untrusted",
+                "truncated"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 240
+                },
+                "untrusted": {
+                  "const": true
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "tally": {
+      "type": "object",
+      "required": [
+        "records",
+        "input_uncached",
+        "cache_read",
+        "cache_write",
+        "output_total",
+        "reasoning",
+        "reasoning_relation",
+        "prompt_total",
+        "processed_total"
+      ],
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_uncached": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cache_read": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cache_write": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reasoning": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reasoning_relation": {
+          "enum": [
+            "subset_of_output",
+            "separate",
+            "unknown",
+            "mixed"
+          ]
+        },
+        "prompt_total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "processed_total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

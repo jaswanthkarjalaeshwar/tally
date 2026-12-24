@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last updated: 2026-12-16. Version 0.1.0 (early release). Branch `main`, published at github.com/jaswanthkarjalaeshwar/token-lens.
+Last updated: 2026-12-16. Version 0.1.0 (early release). Branch `main`, published at github.com/jaswanthkarjalaeshwar/tally.
 
 ## Current state
 
@@ -99,7 +99,7 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 
 ## Release preparation (2026-12-16)
 
-- License changed to MIT (`LICENSE`, `skills/token-lens/LICENSE.txt`, SKILL.md frontmatter,
+- License changed to MIT (`LICENSE`, `skills/tally/LICENSE.txt`, SKILL.md frontmatter,
   `tools/validate_skill.py`).
 - README rewritten for technical and non-technical readers; it passes the plain-punctuation
   style check.
@@ -142,7 +142,7 @@ None.
 
 ## File locations
 
-- Skill: `skills/token-lens/` (entry `scripts/token_lens.py`, package `scripts/token_lens_lib/`,
+- Skill: `skills/tally/` (entry `scripts/tally.py`, package `scripts/tally_lib/`,
   schema `assets/schemas/report.schema.json`, prices `assets/pricing/`)
 - Tests `tests/`; fixtures `fixtures/` (regenerate: `python tools/make_fixtures.py`); evaluations
   `evals/`; tools `tools/`; docs `docs/`; plugin manifest `.claude-plugin/marketplace.json`

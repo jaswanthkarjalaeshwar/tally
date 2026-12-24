@@ -9,14 +9,14 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(ROOT, "skills", "token-lens")
+SKILL = os.path.join(ROOT, "skills", "tally")
 SCRIPTS = os.path.join(SKILL, "scripts")
-SCRIPT = os.path.join(SCRIPTS, "token_lens.py")
+SCRIPT = os.path.join(SCRIPTS, "tally.py")
 FIX = os.path.join(ROOT, "fixtures")
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
-from token_lens_lib import cli, schema  # noqa: E402
+from tally_lib import cli, schema  # noqa: E402
 
 CC_SID = "11111111-1111-4111-8111-111111111111"
 CC_MAIN = os.path.join(FIX, "claude-code", "basic", CC_SID + ".jsonl")
@@ -27,7 +27,7 @@ CX_CUMULATIVE = os.path.join(FIX, "codex", "cumulative",
                              "rollout-2026-12-04T14-00-00-33333333-3333-4333-8333-333333333333.jsonl")
 GENERIC = os.path.join(FIX, "generic", "events.jsonl")
 GENERIC_MAP = os.path.join(FIX, "generic", "mapping.json")
-LEDGER = os.path.join(FIX, "misc", "proof-ledger.json")
+LEDGER = os.path.join(FIX, "misc", "notary-ledger.json")
 STALE_PRICING = os.path.join(FIX, "misc", "stale-pricing.json")
 NOT_A_TRACE = os.path.join(FIX, "misc", "not-a-trace.txt")
 _SCHEMA = schema.load_schema()

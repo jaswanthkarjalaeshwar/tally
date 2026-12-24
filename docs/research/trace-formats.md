@@ -122,4 +122,4 @@ model, cost and tokens.
 Semantics: `tokens.input` excludes cache reads. The `session_v2` token columns slightly exceeded
 the sum of per-message tokens in the probed store, so both are reported with the gap. Whether
 `tokens.output` includes reasoning was settled by reading the OpenCode source (see
-`skills/token-lens/references/adapters.md`): reasoning is additional to output.
+`skills/tally/references/adapters.md`): reasoning is additional to output.

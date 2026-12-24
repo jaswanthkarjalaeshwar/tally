@@ -1,1 +1,1 @@
-"""TokenLens test suite (standard library unittest)."""
+"""tally test suite (standard library unittest)."""

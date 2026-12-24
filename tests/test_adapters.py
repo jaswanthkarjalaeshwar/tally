@@ -258,8 +258,8 @@ class OpenCodeDatabase(unittest.TestCase):
         self.assertEqual(rep["durations"]["overall"]["wall_clock_s"], 300.0)
 
     def test_decoy_credential_tables_never_read(self):
-        from token_lens_lib import analyze
-        from token_lens_lib.adapters.opencode import GuardedConnection
+        from tally_lib import analyze
+        from tally_lib.adapters.opencode import GuardedConnection
         rep, code, ctx = analyze.run({"paths": [self.db], "session": "ses_root", "provider": "auto",
                                       "deterministic": True, "command": "analyze"})
         statements = ctx.options.get("_sqlite_statements", [])
