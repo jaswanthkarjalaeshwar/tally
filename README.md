@@ -179,7 +179,7 @@ Cost is an estimate at public API list prices. If you pay through a subscription
 
 ## Tested on
 
-* Windows 11 with Python 3.13 and 3.14: the full suite of 100 tests passes.
+* Windows 11 with Python 3.13 and 3.14: the full suite of 102 tests passes.
 * Codex CLI 0.180 and OpenCode 2.2.7: live runs on 23 December 2026 passed. The agent picked the skill on its own every time and the totals and cost matched the expected values. Details are in `docs/evaluation/runtime-tests.md`.
 * Claude Code: not tested live yet.
 * Linux and macOS and Windows in CI: the GitHub Actions workflow passes on Ubuntu with Python 3.10 and 3.12 and 3.14 and on macOS and Windows with Python 3.13.
