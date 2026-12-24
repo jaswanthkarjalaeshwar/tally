@@ -62,7 +62,7 @@ def main():
         print("reproducible")
         return 0
     digest = build(a.out)
-    print("%s  %s" % (digest, os.path.relpath(a.out, ROOT)))
+    print("%s  %s" % (digest, a.out))
     return 0
 
 
