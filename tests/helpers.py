@@ -56,6 +56,19 @@ def schema_errors(rep):
     return schema.validate(rep, _SCHEMA)
 
 
+def readme_example():
+    """The first code block under "Example" in the README, line by line."""
+    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
+        block = fh.read().partition("\n## Example\n")[2].split("```")[1]
+    return [line for line in block.splitlines()[1:] if line]
+
+
+def not_printed(example, output):
+    """The lines of an example that a report does not show. A line that ends in three dots was cut there."""
+    shown = output.splitlines()
+    return [line for line in example if not any(s.startswith(line[:-4]) if line.endswith(" ...") else s == line for s in shown)]
+
+
 def secret_strings():
     """Secret-like test strings assembled at runtime so no literal appears in the repository."""
     return [

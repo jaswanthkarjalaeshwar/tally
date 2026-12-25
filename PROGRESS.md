@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last updated: 2026-12-16. Version 0.1.0 (early release). Branch `main`, published at github.com/jaswanthkarjalaeshwar/tally.
+Last updated: 2026-12-24. Version 0.1.0 (early release). Branch `main`, published at github.com/jaswanthkarjalaeshwar/tally.
 
 ## Current state
 
@@ -21,7 +21,7 @@ Release status: an independent review was completed on 2026-12-16
 (`docs/review/independent-review-2026-12-16.md`: 0 critical, 1 high, 6 medium, 12 low). The high
 and all medium findings are fixed with regression tests (see below). Remaining before a
 non-experimental release: a runtime test inside Claude Code (Codex and OpenCode passed on
-2026-12-16, see docs/evaluation/runtime-tests.md) and the deferred low findings. CI passed on Ubuntu, macOS and Windows on 2026-12-17.
+2026-12-23, see docs/evaluation/runtime-tests.md) and the deferred low findings. CI passed on Ubuntu, macOS and Windows on 2026-12-17.
 
 ## Milestones (commits)
 
@@ -68,9 +68,8 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 ## Executed tests
 
 - Command (repository root): `python -m unittest discover -s tests -t .`
-- 2026-12-16 (after re-verification fixes), Windows 11, Python 3.14.4: 100 tests, OK, 1 skipped.
-- 2026-12-16 (after re-verification fixes), Windows 11, Python 3.13.14
-  (`py -3.13 -m unittest discover -s tests -t .`): 100 tests, OK, 1 skipped.
+- 2026-12-24, Windows 11, Python 3.14.4: 103 tests, OK, 1 skipped, each test in a process of its own.
+- 2026-12-24, Windows 11, Python 3.13.14: 103 tests, OK, 1 skipped, each test in a process of its own.
 - Skipped test: POSIX symlink escape of a subagent file (needs symlink privilege on Windows). The
   equivalent junction-escape test runs on Windows and passes.
 - Mutation evaluation (inside the suite and `python evals/mutation/run_mutations.py`): 7 of 7
@@ -91,8 +90,8 @@ non-experimental release: a runtime test inside Claude Code (Codex and OpenCode 
 ## Pending (prioritized)
 
 1. Deferred review items L4, L5, L7, L11 and the pinned OpenCode source check (L12).
-2. Headless runtime test of the skill in Claude Code (needs a logged-in CLI). Codex 0.178 and
-   OpenCode 2.2.7 passed on 2026-12-16 (docs/evaluation/runtime-tests.md).
+2. Headless runtime test of the skill in Claude Code (needs a logged-in CLI). Codex 0.180 and
+   OpenCode 2.2.7 passed on 2026-12-23 (docs/evaluation/runtime-tests.md).
 3. Confirm unverified semantics (Codex `cache_write_input_tokens`, Codex thread ids, Claude Code
    `usage.iterations`, `opencode export` shape) against new probes or official sources.
 4. OTel preset: verify attribute semantics against the GenAI semantic conventions.

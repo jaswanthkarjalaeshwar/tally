@@ -10,7 +10,7 @@ Unsupported, Unknown. "Tested" requires an executed runtime test.
 | Direct CLI, Windows 11, Python 3.14.4 | Tested | Full unittest suite, 2026-12-16 (see PROGRESS.md) |
 | Direct CLI, Windows 11, Python 3.13.14 | Tested | Full unittest suite, 2026-12-16 |
 | Direct CLI, Ubuntu (Python 3.10, 3.12, 3.14), macOS and Windows (Python 3.13) | Tested | GitHub Actions CI run 49939020433 on 2026-12-17: lint, tests and packaging all passed |
-| Claude Code | Documented but untested | SKILL.md follows the Agent Skills specification; folder `.claude/skills/`, `/tally` invokes it by name. No live run yet: its command line was not logged in on the test machine |
+| Claude Code | Install tested, no live run | SKILL.md follows the Agent Skills specification; folder `.claude/skills/`, `/tally` invokes it by name. Installing it from GitHub as a plugin works and Claude Code lists the skill (version 2.1.287, 2026-12-24). No live run yet: its command line was not logged in on the test machine |
 | OpenAI Codex | Tested | CLI 0.180.0-alpha.5.1, Windows 11, account default model, 2026-12-23. Picked by itself in 2 of 2 runs; `$tally` invokes it by name. Folder `.agents/skills/`. [Live tests](docs/evaluation/runtime-tests.md) |
 | OpenCode | Tested | 2.2.7, Windows 11, `opencode/deepseek-v4.1-flash-free` and `opencode/big-pickle` (OpenCode switched during the run), 2026-12-23. Picked by itself; `@tally` invokes it by name. Reads `.opencode/skills/`, `.claude/skills/` and `.agents/skills/`. [Live tests](docs/evaluation/runtime-tests.md) |
 | Other Agent Skills hosts | Specification-compatible (untested) | Portable frontmatter only |

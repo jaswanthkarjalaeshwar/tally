@@ -3,12 +3,12 @@
   "owner": {
     "name": "Jaswanth Karjala Eshwar"
   },
-  "description": "tally agent skill: where agent sessions spend tokens, time and money, with evidence-backed inefficiency findings.",
+  "description": "See where your AI coding agent spends tokens and time and money. Then cut the waste.",
   "plugins": [
     {
       "name": "tally",
       "source": "./",
-      "description": "Analyze Claude Code, Codex and OpenCode session traces for token, time and cost efficiency."
+      "description": "See where your AI coding agent spends tokens and time and money. Then cut the waste."
     }
   ]
 }

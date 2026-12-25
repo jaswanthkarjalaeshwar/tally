@@ -10,6 +10,7 @@ The skill, its folder, its command and the repository are now called tally. Repo
 Licensed under the MIT license.
 
 ### Added
+- README rewritten so that newcomers and technical readers both find their way. A test keeps its example equal to what the tool prints.
 - Adapters: Claude Code (main transcript plus linked subagents), Codex rollouts (per-response
   records or cumulative counters), OpenCode SQLite (read-only, allowlist authorizer) and
   `opencode export` JSON (experimental).

@@ -56,6 +56,13 @@ class Commands(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_the_example_in_the_readme(self):
+        """It is what the tool really prints for that session."""
+        code, out, _ = h.run_cli(["analyze", h.CC_MAIN, "--deterministic"])
+        self.assertEqual(code, 0)
+        self.assertGreater(len(h.readme_example()), 5)
+        self.assertEqual(h.not_printed(h.readme_example(), out), [])
+
     def test_deterministic_output_is_reproducible(self):
         a = h.run_cli(["analyze", h.CC_MAIN, "--format", "json", "--deterministic"])[1]
         b = h.run_cli(["analyze", h.CC_MAIN, "--format", "json", "--deterministic"])[1]
